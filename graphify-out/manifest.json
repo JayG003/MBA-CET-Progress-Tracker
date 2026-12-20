@@ -80,5 +80,71 @@
     "seen": 1797764199.494188,
     "ast_hash": "ae425f44a06a60f20d882a3ede8c178b",
     "semantic_hash": "ae425f44a06a60f20d882a3ede8c178b"
+  },
+  "database.py": {
+    "mtime": 1797778087.3491082,
+    "seen": 1797787432.0660818,
+    "ast_hash": "90b4979721e6819596eb2106bfbec89b",
+    "semantic_hash": ""
+  },
+  "tests/test_database.py": {
+    "mtime": 1797778259.451018,
+    "seen": 1797787432.0661132,
+    "ast_hash": "6ef192c75aeb52f27a9889ea7e5d1156",
+    "semantic_hash": ""
+  },
+  "Plan.md": {
+    "mtime": 1797760599.5403855,
+    "seen": 1797787432.066118,
+    "ast_hash": "f6b067bbd5a9390453ee9c5ef473ec21",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1797771094.1199222,
+    "seen": 1797787432.0661197,
+    "ast_hash": "8c4694d7d86c23019c79c91b04ad05a6",
+    "semantic_hash": ""
+  },
+  "docs/research/Limitations.md": {
+    "mtime": 1797761837.4261787,
+    "seen": 1797787432.0661216,
+    "ast_hash": "bf9f297d0483bad733f1613a9ffb7cd7",
+    "semantic_hash": ""
+  },
+  "docs/research/Methodology.md": {
+    "mtime": 1797761837.445603,
+    "seen": 1797787432.0661232,
+    "ast_hash": "f956b2f1ebdbce7238e66cd41c03b0a1",
+    "semantic_hash": ""
+  },
+  "docs/research/References.md": {
+    "mtime": 1797761837.4641502,
+    "seen": 1797787432.066125,
+    "ast_hash": "0ce8f94634e7c0783ba4066c64ed1fc5",
+    "semantic_hash": ""
+  },
+  "docs/research/Research.md": {
+    "mtime": 1797761837.4829264,
+    "seen": 1797787432.066126,
+    "ast_hash": "08522a5f3e4bcdaa9b71fe9f08bdc123",
+    "semantic_hash": ""
+  },
+  "requirements.txt": {
+    "mtime": 1797761707.3486023,
+    "seen": 1797787432.0661275,
+    "ast_hash": "1d21dfb628905242640db66a1c2f6124",
+    "semantic_hash": ""
+  },
+  "templates/base.html": {
+    "mtime": 1797762506.7406702,
+    "seen": 1797787432.0661292,
+    "ast_hash": "bb50749cfa40785c976e1fdf2e20ea30",
+    "semantic_hash": ""
+  },
+  "templates/dashboard.html": {
+    "mtime": 1797762601.5542336,
+    "seen": 1797787432.066131,
+    "ast_hash": "9bea0ea56fb7d1704ff10f37b6a921b6",
+    "semantic_hash": ""
   }
 }

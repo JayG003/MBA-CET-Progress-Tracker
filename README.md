@@ -1,9 +1,9 @@
 # MBA CET Mock Test Tracker
 
-**Version:** 0.1.0  
-**Development stage:** Stage 1 — Project Initialization  
-**Target examination:** MAH MBA/MMS CET 2027  
-**Platform:** Windows  
+**Version:** 0.1.0
+**Development stage:** Stage 2 — SQLite Database Foundation
+**Target examination:** MAH MBA/MMS CET 2027
+**Platform:** Windows
 **Application type:** Offline, single-user application
 
 ## 1. Project overview
@@ -39,7 +39,25 @@ The application operates locally without requiring cloud hosting, external APIs 
 - Preserved research knowledge base.
 - Graphify dependency visualization.
 
-Database operations, mock management, goals and analytics have not yet been implemented.
+## Database Implementation
+
+The application uses Python's built-in `sqlite3` module with SQLite schema version 1.
+
+### Implemented Database Features
+
+- Safe database initialization and schema validation.
+- Foreign key enforcement.
+- Unicode-aware institute name normalization.
+- Institute creation and retrieval.
+- Complete mock test CRUD operations.
+- Strict examination pattern and marks validation.
+- Probable duplicate detection and confirmation.
+- Chronological mock history.
+- Current goals and immutable goal version history through the application.
+- Transaction management and rollback.
+- Database corruption and write-lock handling.
+
+The database contains exactly **three application tables**: `institutes`, `mock_tests`, and `goals`.
 
 ## 4. Development setup
 
@@ -85,20 +103,25 @@ Stop the application using Ctrl+C in the terminal.
 
 The server is configured to bind exclusively to the loopback interface.
 
-## 6. Automated testing
+## Automated testing
+
+Run the complete test suite:
 
 ```powershell
 py -m unittest discover -s tests -v
 ```
 
-Current test coverage:
+| Test category        | Passed |
+| -------------------- | ------ |
+| Flask routes         | 4      |
+| Database foundation  | 6      |
+| Institute management | 8      |
+| Mock CRUD            | 17     |
+| Goal management      | 10     |
+| Database integrity   | 8      |
+| **Total**            | **53** |
 
-- Application creation.
-- Home page rendering.
-- Static CSS resource loading.
-- Unknown route handling.
-
-Latest result: 4 tests passed, 0 failures.
+All database tests use isolated temporary databases.
 
 ## 7. Project structure
 
@@ -148,13 +171,14 @@ Open `graphify-out/graph.html` in a browser.
 
 Current Graphify baseline:
 
-- 13 nodes.
-- 15 edges.
-- 3 communities.
-- No detected import cycles.
+- 106 nodes.
+- 387 edges.
+- 10 communities.
+- It includes all 53 automated test methods.
 - Local visualization library.
 
-The graph currently represents Python code dependencies. Frontend and research relationships are not fully represented.
+The visualization uses a locally bundled JavaScript library.
+Python dependency coverage is available, while frontend, research and individual SQL table relationships remain limited.
 
 Keep the visualization's vendor directory alongside graph.html.
 
@@ -187,12 +211,13 @@ Plan.md is the authoritative project specification.
 
 ## 12. Current limitations
 
-- No database implementation.
-- No mock result entry.
-- No goal management.
-- No mathematical analysis engine.
-- No full dashboard or theme system.
-- No standalone Windows installer.
-- Graphify coverage is limited to extracted code relationships.
+- Production Flask database integration awaits the validated knowledge loader in Stage 3.
+- Full mock management forms and goal management pages are pending.
+- Mathematical analysis is scheduled for Stage 4.
+- Complete frontend and theme development is pending.
+- Backup and restore functionality is scheduled for Stage 9.
+- The Graphify vendor license documentation requires completion.
 
-These features will be implemented in their approved development stages.
+No personal mock results or default goals are seeded.
+
+The application version remains `0.1.0`.

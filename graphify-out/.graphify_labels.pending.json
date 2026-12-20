@@ -1,0 +1,12 @@
+{
+  "0": "TestRoutes",
+  "1": "get_or_create_institute",
+  "2": ".goal_data",
+  "3": "TestDatabase",
+  "4": "connect_db",
+  "5": "database.py",
+  "6": "test_database.py",
+  "7": "save_goals",
+  "8": "DuplicateMockError",
+  "9": "init_db"
+}
