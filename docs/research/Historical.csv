@@ -1,0 +1,35 @@
+id,exam_year,metric,value,unit,source_id,url,verification_status,confidence,limitations,last_verified
+2022_questions,2022,questions,200,questions,H22,https://news.careers360.com/mah-cet-mba-2022-exam-concluded-overall-paper-analysis-expected-cut-off,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2022_minutes,2022,minutes,150,minutes,H22,https://news.careers360.com/mah-cet-mba-2022-exam-concluded-overall-paper-analysis-expected-cut-off,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2022_registered,2022,registered,137635,candidates,S2022,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=4,official,high,AY beginning in exam year,2026-12-20
+2022_appeared,2022,appeared,103740,candidates,S2022,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=4,official,high,AY beginning in exam year,2026-12-20
+2023_questions,2023,questions,200,questions,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_minutes,2023,minutes,150,minutes,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_LR,2023,LR,75,questions,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_AR,2023,AR,25,questions,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_QA,2023,QA,50,questions,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_VARC,2023,VARC,50,questions,T23,https://time4education.com/mah-mba-cet-analysis/2023,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2023_registered,2023,registered,130927,candidates,S2023,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=2,official,high,AY beginning in exam year,2026-12-20
+2023_appeared,2023,appeared,112209,candidates,S2023,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=2,official,high,AY beginning in exam year,2026-12-20
+2024_questions,2024,questions,200,questions,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_minutes,2024,minutes,150,minutes,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_LR,2024,LR,75,questions,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_AR,2024,AR,25,questions,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_QA,2024,QA,50,questions,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_VARC,2024,VARC,50,questions,T24,https://time4education.com/mah-mba-cet-analysis/2024,reported,medium,"Reference pattern, actual classification may vary by shift",2026-12-20
+2024_registered,2024,registered,152911,candidates,S2024,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=1,official,high,AY beginning in exam year,2026-12-20
+2024_appeared,2024,appeared,138683,candidates,S2024,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=1,official,high,AY beginning in exam year,2026-12-20
+2025_questions,2025,questions,200,questions,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_minutes,2025,minutes,150,minutes,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_LR,2025,LR,75,questions,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_AR,2025,AR,25,questions,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_QA,2025,QA,50,questions,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_VARC,2025,VARC,50,questions,O25,https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2025_registered,2025,registered,157281,candidates,S2025,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=1,official,high,AY beginning in exam year,2026-12-20
+2025_appeared,2025,appeared,129131,candidates,S2025,https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=1,official,high,AY beginning in exam year,2026-12-20
+2026_questions,2026,questions,200,questions,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2026_minutes,2026,minutes,150,minutes,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2026_LR,2026,LR,75,questions,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2026_AR,2026,AR,25,questions,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2026_QA,2026,QA,50,questions,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20
+2026_VARC,2026,VARC,50,questions,C,https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10,official,high,"Reference pattern, actual classification may vary by shift",2026-12-20

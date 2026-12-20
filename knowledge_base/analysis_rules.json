@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "defaults",
+      "exam_year": null,
+      "value": {
+        "window": 5,
+        "order": [
+          "test_date",
+          "entry_id"
+        ],
+        "group": "pattern_id",
+        "include_all_difficulties": true,
+        "include_all_providers": true,
+        "require_complete": true,
+        "bonus_enabled": false,
+        "percentile_prediction": false,
+        "matched_block": 12,
+        "min_per_cell": 3,
+        "default_match": [
+          "difficulty"
+        ],
+        "weights": "pooled shared counts",
+        "min_coverage_each": 0.75
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric1",
+      "exam_year": null,
+      "value": {
+        "display": "Raw dots, actual trajectory",
+        "formula": "X=sum(x_j)",
+        "inputs": "complete sections",
+        "minimum": "1",
+        "caution": "Colour by difficulty. A lower mark alone cannot establish decline."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric2",
+      "exam_year": null,
+      "value": {
+        "display": "Current card, recent level",
+        "formula": "mean(last min(5,n) X)",
+        "inputs": "ordered totals",
+        "minimum": "1, provisional below 5",
+        "caution": "All providers and labels count equally. Show n and maximum."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric3",
+      "exam_year": null,
+      "value": {
+        "display": "All-history reference",
+        "formula": "sum(X)/n",
+        "inputs": "totals",
+        "minimum": "1",
+        "caution": "Old results can mask change."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric4",
+      "exam_year": null,
+      "value": {
+        "display": "Typical result",
+        "formula": "median(X)",
+        "inputs": "totals",
+        "minimum": "3",
+        "caution": "Middle ordered value, average middle pair for even n. Less sensitive to extremes."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric5",
+      "exam_year": null,
+      "value": {
+        "display": "Target bars, distance",
+        "formula": "G=sum(g_j), gap=max(0,G−current)",
+        "inputs": "targets and current",
+        "minimum": "1",
+        "caution": "Surplus can offset another section. Show separate deficits too."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric6",
+      "exam_year": null,
+      "value": {
+        "display": "Section progress, fair scale",
+        "formula": "p_j=100 mean_recent(x_j)/M_j",
+        "inputs": "marks and maxima",
+        "minimum": "1",
+        "caution": "One mark moves a short section more."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric7",
+      "exam_year": null,
+      "value": {
+        "display": "Section achievement",
+        "formula": "100 mean_recent(x_j)/g_j",
+        "inputs": "marks and positive target",
+        "minimum": "1",
+        "caution": "Over 100 means above goal. Undefined at zero."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric8",
+      "exam_year": null,
+      "value": {
+        "display": "Priorities, missing marks",
+        "formula": "d_j=max(0,g_j−mean_recent(x_j))",
+        "inputs": "marks and goals",
+        "minimum": "1 provisional, 5 preferred",
+        "caution": "Sort by d_j descending. Show 100 d_j/M_j for proportional deficit."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric9",
+      "exam_year": null,
+      "value": {
+        "display": "Strength and weakness",
+        "formula": "argmax and argmin p_j",
+        "inputs": "section histories",
+        "minimum": "3",
+        "caution": "Show ties. Measures observed share, not skill or topic mastery."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric10",
+      "exam_year": null,
+      "value": {
+        "display": "Frequency, repeatability",
+        "formula": "100 count(X>=G)/n",
+        "inputs": "totals and fixed goal",
+        "minimum": "1 fraction, 5 for rate",
+        "caution": "Apply separately to each section and all four together. Show denominator."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric11",
+      "exam_year": null,
+      "value": {
+        "display": "Range, extremes",
+        "formula": "min(X), max(X)",
+        "inputs": "totals",
+        "minimum": "1",
+        "caution": "Show dates and labels. Extremes depend on n."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric12",
+      "exam_year": null,
+      "value": {
+        "display": "Consistency, spread",
+        "formula": "s=sqrt(sum((X−mean(X))²)/(n−1))",
+        "inputs": "recent totals",
+        "minimum": "2 defined, 5 displayed",
+        "caution": "Use 100s/M across sections. Lower spread may accompany low marks."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric13",
+      "exam_year": null,
+      "value": {
+        "display": "Change, adjacent blocks",
+        "formula": "mean(last 5)−mean(previous 5)",
+        "inputs": "ordered totals",
+        "minimum": "10",
+        "caution": "No overlap. Changing mock mix can reverse the sign."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric14",
+      "exam_year": null,
+      "value": {
+        "display": "Provider comparison, context",
+        "formula": "mean(X given provider), n",
+        "inputs": "provider and total",
+        "minimum": "3 per provider",
+        "caution": "Show date range and label mix. Selection effects prevent a quality ranking."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric15",
+      "exam_year": null,
+      "value": {
+        "display": "Matched change, optional",
+        "formula": "sum(w_h*(mean_new,h−mean_old,h))",
+        "inputs": "two blocks and labels",
+        "minimum": "3 per shared cell per block",
+        "caution": "Show coverage. Hidden when overlap is insufficient."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric16",
+      "exam_year": null,
+      "value": {
+        "display": "Slope, optional",
+        "formula": "sum((i−mean(i))*(X−mean(X)))/sum((i−mean(i))²)",
+        "inputs": "ordered totals",
+        "minimum": "10",
+        "caution": "Marks per mock, sensitive to outliers and scheduling. No extrapolation."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "metric17",
+      "exam_year": null,
+      "value": {
+        "display": "Review flag, optional",
+        "formula": "outside [Q1−1.5 IQR,Q3+1.5 IQR]",
+        "inputs": "sorted totals",
+        "minimum": "12",
+        "caution": "Verify entry. Never remove automatically."
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

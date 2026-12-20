@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "difficultyEasy",
+      "exam_year": null,
+      "value": {
+        "label": "Easy",
+        "mark_bonus": null,
+        "reference_mean": null,
+        "reference_sd": null,
+        "enabled": false
+      },
+      "source_ids": [
+        "R",
+        "J"
+      ],
+      "verification_status": "unavailable",
+      "confidence": "unknown",
+      "limitations": "Subjective label does not identify a score offset.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "difficultyMedium",
+      "exam_year": null,
+      "value": {
+        "label": "Medium",
+        "mark_bonus": null,
+        "reference_mean": null,
+        "reference_sd": null,
+        "enabled": false
+      },
+      "source_ids": [
+        "R",
+        "J"
+      ],
+      "verification_status": "unavailable",
+      "confidence": "unknown",
+      "limitations": "Subjective label does not identify a score offset.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "difficultyHard",
+      "exam_year": null,
+      "value": {
+        "label": "Hard",
+        "mark_bonus": null,
+        "reference_mean": null,
+        "reference_sd": null,
+        "enabled": false
+      },
+      "source_ids": [
+        "R",
+        "J"
+      ],
+      "verification_status": "unavailable",
+      "confidence": "unknown",
+      "limitations": "Subjective label does not identify a score offset.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "future",
+      "exam_year": null,
+      "value": {
+        "required": [
+          "provider",
+          "form_version",
+          "pattern_id",
+          "cohort_definition",
+          "first_attempt_policy",
+          "n",
+          "date",
+          "mean",
+          "sd",
+          "source"
+        ],
+        "optional": [
+          "empirical_cdf",
+          "tie_rule"
+        ],
+        "allow_automatic_equating": false
+      },
+      "source_ids": [
+        "R",
+        "J"
+      ],
+      "verification_status": "proposed",
+      "confidence": "medium",
+      "limitations": "Design choice, not validated for predicting CET results",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

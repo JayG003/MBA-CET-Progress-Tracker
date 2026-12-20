@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "P",
+      "exam_year": 2027,
+      "value": {
+        "title": "CET Cell — syllabus p2",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2026/11/Cet_2027_28.pdf#page=2",
+        "publication_or_revision": "2026-11"
+      },
+      "source_ids": [
+        "P"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "Q",
+      "exam_year": 2027,
+      "value": {
+        "title": "Maharashtra government — same circular mirror",
+        "url": "https://cet.maharashtra.gov.in/wp-content/uploads/2026/11/Cet_2027_28.pdf#page=2",
+        "publication_or_revision": "2026-11"
+      },
+      "source_ids": [
+        "Q"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "A",
+      "exam_year": 2027,
+      "value": {
+        "title": "CET Cell — November announcement p2",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2026/11/DATES-OF-COMMENCEMENT-OF-MAHA-CET-2027-16-NOV-2026.pdf#page=2",
+        "publication_or_revision": "2026-11-16"
+      },
+      "source_ids": [
+        "A"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "B",
+      "exam_year": 2027,
+      "value": {
+        "title": "CET Cell — November announcement p1",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2026/11/DATES-OF-COMMENCEMENT-OF-MAHA-CET-2027-16-NOV-2026.pdf#page=1",
+        "publication_or_revision": "2026-11-16"
+      },
+      "source_ids": [
+        "B"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "C",
+      "exam_year": 2026,
+      "value": {
+        "title": "CET Cell — brochure p10",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/MAH-MBA-MMS-CET-2026-Information-Brochure.pdf#page=10",
+        "publication_or_revision": "2026-01-09 revision"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "N",
+      "exam_year": 2026,
+      "value": {
+        "title": "CET Cell — normalization",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/MBA-Normalization-2026.pdf#page=1",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "N"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "D",
+      "exam_year": 2025,
+      "value": {
+        "title": "CET Cell — normalization",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/MBA-MCA-Normalization-2025.pdf#page=1",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "D"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "H22",
+      "exam_year": 2022,
+      "value": {
+        "title": "Careers360 — student reactions",
+        "url": "https://news.careers360.com/mah-cet-mba-2022-exam-concluded-overall-paper-analysis-expected-cut-off",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "H22"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "H23",
+      "exam_year": 2023,
+      "value": {
+        "title": "CollegeDekho — retrospective four slots",
+        "url": "https://www.collegedekho.com/articles/mah-mba-cet-previous-years-difficulty-level-expected-important-topics/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "H23"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "T23",
+      "exam_year": 2023,
+      "value": {
+        "title": "TIME — exam analysis",
+        "url": "https://time4education.com/mah-mba-cet-analysis/2023",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "H24",
+      "exam_year": 2024,
+      "value": {
+        "title": "CETKing — slot 1",
+        "url": "https://cetking.com/cet-2024-slot-1-question-paper-mah-mba-cet-2024/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "H24"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "T24",
+      "exam_year": 2024,
+      "value": {
+        "title": "TIME — exam analysis",
+        "url": "https://time4education.com/mah-mba-cet-analysis/2024",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "H25",
+      "exam_year": 2025,
+      "value": {
+        "title": "MBAUniverse — reconstructed papers",
+        "url": "https://www.mbauniverse.com/mah-mba-cet/previous-question-papers",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "H25"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "H26",
+      "exam_year": 2026,
+      "value": {
+        "title": "IMS — slot 1",
+        "url": "https://www.imsindia.com/mah-mba-cet-exam-analysis-slot-1-2026/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "H26"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "I26",
+      "exam_year": 2026,
+      "value": {
+        "title": "IMS — slot 2",
+        "url": "https://www.imsindia.com/mah-mba-cet-exam-analysis-slot-2-2026/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "I26"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M0",
+      "exam_year": 2027,
+      "value": {
+        "title": "IMS — SimCET",
+        "url": "https://www.imsindia.com/mba-cet-test-series-2027/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M0"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M1",
+      "exam_year": 2027,
+      "value": {
+        "title": "TIME — courses",
+        "url": "https://time4education.com/landingpage_enquiry/mbacet-Ai-Go.html",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M1"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M2",
+      "exam_year": 2026,
+      "value": {
+        "title": "Career Launcher — courses",
+        "url": "https://www.careerlauncher.com/cat-mba/mah-mba-cet-online-classes/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M2"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M3",
+      "exam_year": 2027,
+      "value": {
+        "title": "Cracku — series",
+        "url": "https://cracku.in/mah-mba-cet-crash-course/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M3"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "E",
+      "exam_year": "2022-2027",
+      "value": {
+        "title": "Cracku — estimates and mock guidance",
+        "url": "https://cracku.in/mah-mba-cet-mock-test",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M4",
+      "exam_year": 2027,
+      "value": {
+        "title": "CETKing — mocks",
+        "url": "https://cetking.com/exams/mba-cet",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M4"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "X",
+      "exam_year": 2027,
+      "value": {
+        "title": "CETKing — conflicting checklist",
+        "url": "https://cetking.com/checklists/cet-2027-syllabus-checklist.pdf#page=1",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "X"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M5",
+      "exam_year": null,
+      "value": {
+        "title": "Oliveboard — legacy series",
+        "url": "https://www.oliveboard.in/mhcet-mock-test/",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "M5"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "M6",
+      "exam_year": 2026,
+      "value": {
+        "title": "Testbook — past paper practice",
+        "url": "https://testbook.com/mah-mba-cet/test-series",
+        "publication_or_revision": "2026-09-03 update"
+      },
+      "source_ids": [
+        "M6"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "L",
+      "exam_year": null,
+      "value": {
+        "title": "IES — organizing instruction and study",
+        "url": "https://ies.ed.gov/ncee/wwc/Docs/PracticeGuide/20072004.pdf#page=15",
+        "publication_or_revision": "2007"
+      },
+      "source_ids": [
+        "L"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "J",
+      "exam_year": null,
+      "value": {
+        "title": "ETS — Equating Test Scores",
+        "url": "https://www.ets.org/Media/Research/pdf/LIVINGSTON2ed.pdf#page=42",
+        "publication_or_revision": "2014"
+      },
+      "source_ids": [
+        "J"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "S2024",
+      "exam_year": 2024,
+      "value": {
+        "title": "CET Cell — participation AY 2024–25",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=1",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "S2024"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "S2023",
+      "exam_year": 2023,
+      "value": {
+        "title": "CET Cell — participation AY 2023–24",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat.pdf#page=2",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "S2023"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "S2022",
+      "exam_year": 2022,
+      "value": {
+        "title": "CET Cell — participation AY 2022–23",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=4",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "S2022"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "S2025",
+      "exam_year": 2025,
+      "value": {
+        "title": "CET Cell — participation AY 2025–26",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/CET_Stat2026.pdf#page=1",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "S2025"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "O25",
+      "exam_year": 2025,
+      "value": {
+        "title": "CET Cell — brochure p9",
+        "url": "https://cetcell.mahacet.org/wp-content/uploads/2023/12/Information-Brochure_MBA-CET-2025_pdf.pdf#page=9",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "T25",
+      "exam_year": 2025,
+      "value": {
+        "title": "TIME — analysis",
+        "url": "https://time4education.com/mah-mba-cet-analysis/2025",
+        "publication_or_revision": null
+      },
+      "source_ids": [
+        "T25"
+      ],
+      "verification_status": "source_reviewed",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "R",
+      "exam_year": null,
+      "value": {
+        "title": "Tracker research design",
+        "url": null,
+        "publication_or_revision": "2026-12-20"
+      },
+      "source_ids": [
+        "R"
+      ],
+      "verification_status": "authored",
+      "confidence": "high",
+      "limitations": "Identity only. Publication date may be unavailable. Online listings can change.",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

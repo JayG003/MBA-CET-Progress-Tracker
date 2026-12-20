@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "provider0",
+      "exam_year": 2027,
+      "value": {
+        "provider": "IMS",
+        "offer": "2027 SimCET listing offers 25 full mocks, topic tests, solutions and performance analysis.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M0"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider1",
+      "exam_year": 2027,
+      "value": {
+        "provider": "T.I.M.E.",
+        "offer": "2027 course lists ten self-administered and ten All Maharashtra mocks under the revised pattern.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M1"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider2",
+      "exam_year": 2026,
+      "value": {
+        "provider": "Career Launcher",
+        "offer": "2026 course offers full and sectional practice. Confirm edition before using a 2027 denominator.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M2"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider3",
+      "exam_year": 2027,
+      "value": {
+        "provider": "Cracku",
+        "offer": "2027 listing advertises ten full mocks, solutions, analysis and percentile. Guidance refers to 120 minutes. Percentile cohort not established.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M3",
+        "E"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider4",
+      "exam_year": 2027,
+      "value": {
+        "provider": "CETKing",
+        "offer": "New 150-question mocks advertised. Separate 2027 checklist still assumes 200. Check each form.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M4",
+        "X"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider5",
+      "exam_year": null,
+      "value": {
+        "provider": "Oliveboard",
+        "offer": "Listed legacy forms show 200 marks and 150 minutes. No assumption about later products.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M5"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "provider6",
+      "exam_year": 2026,
+      "value": {
+        "provider": "Testbook",
+        "offer": "Past-paper series includes older section tests. Exclude these from full-test trends.",
+        "public_form_mean": null,
+        "public_form_sd": null,
+        "public_distribution": null,
+        "calibrated_difficulty": null,
+        "verified_percentile_reference_group": null
+      },
+      "source_ids": [
+        "M6"
+      ],
+      "verification_status": "vendor_claim",
+      "confidence": "medium",
+      "limitations": "Public listing only. Missing fields mean not verified, including any gated features.",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

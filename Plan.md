@@ -1,0 +1,937 @@
+# MBA CET Mock Test Tracker — Project Plan
+
+**Version:** 1.0 (planning baseline)  
+**Target examination:** MAH MBA/MMS CET 2027  
+**Plan date:** 20 December 2026  
+**Project status:** Requirements, research, and design approved; implementation not started.
+
+> This is the source of truth for building V1. Follow the confirmed scope, formulas, validation rules, page contracts, and acceptance criteria below. Do not introduce features or rewrite decisions without discussing the change. The supplied research snapshot is the evidence base; its external sources have not been independently reverified for this plan.
+
+## Contents
+
+1. [Project objectives and scope](#1-project-objectives-and-scope)
+2. [Confirmed decisions](#2-confirmed-decisions)
+3. [Exam pattern and research knowledge base](#3-exam-pattern-and-research-knowledge-base)
+4. [Technology and architecture](#4-technology-and-architecture)
+5. [Project directory](#5-project-directory)
+6. [Database and data rules](#6-database-and-data-rules)
+7. [Mathematical analysis engine](#7-mathematical-analysis-engine)
+8. [Recommendation engine](#8-recommendation-engine)
+9. [User interface design](#9-user-interface-design)
+10. [Pages, routes, and workflows](#10-pages-routes-and-workflows)
+11. [Application lifecycle and offline operation](#11-application-lifecycle-and-offline-operation)
+12. [Backup, restore, and privacy](#12-backup-restore-and-privacy)
+13. [Windows packaging](#13-windows-packaging)
+14. [Development roadmap](#14-development-roadmap)
+15. [Testing and acceptance](#15-testing-and-acceptance)
+16. [Risks, deferred features, and review gates](#16-risks-deferred-features-and-review-gates)
+
+---
+
+## 1. Project objectives and scope
+
+Build a lightweight, personal **offline MBA CET mock result tracker**. The user takes mock tests on external platforms, enters their results manually, sets their own section targets, and monitors preparation progress across providers and difficulty levels.
+
+### 1.1 What the application must answer
+
+- What is my current combined performance out of 150?
+- Am I improving compared with previous mocks?
+- How much more do I need to score to reach my current overall and section targets?
+- Which sections have the largest observed deficits?
+- How consistent are my marks?
+- Is a change in the mix of mock difficulties affecting my observed performance trend?
+- How do my results vary across mock providers?
+
+### 1.2 Included in V1
+
+- Manual mock result entry, editing, deletion, and history.
+- User-defined institutes and autocomplete from existing providers.
+- Personal section targets, automatic overall target, and saved target versions.
+- Combined dashboard with score trends, moving average, gaps, priorities, and insights.
+- Detailed overall, section, difficulty, and institute analysis.
+- Research-informed difficulty-matched period comparison when adequate data exists.
+- Direct two-mock comparison, filters, and descriptive statistics.
+- Locally bundled examination knowledge base and rule-based recommendations.
+- Professional, responsive interface: light, dark, high-contrast light, and high-contrast dark.
+- Local backup and restore.
+- Standalone Windows installer and launcher, without a separate Python installation.
+- Entire application operational with internet disconnected.
+
+### 1.3 Explicitly excluded from V1
+
+- Uploading, hosting, generating, attempting, or storing mock question papers.
+- Courses, teaching platform, syllabus completion, question banks, or topic/mistake tracking.
+- Multiple user accounts, student/admin roles, authentication screens, cloud hosting, remote access, or online sync.
+- Arbitrary difficulty bonuses, fixed difficulty-specific section expectations, unsupported CET percentile forecasts, rank predictions, or readiness probabilities.
+- AI APIs, LLMs, vector databases, RAG, background web research, and network-dependent assets.
+- 200-mark mock entry, automatic conversion of older marks into the 2027 scale, or combining unlike examination formats.
+- Custom dashboard builders, PDF reports, CSV import/export, and topic mastery inference (not requested; defer unless approved).
+
+## 2. Confirmed decisions
+
+| Area | Decision | Status |
+|---|---|---|
+| Product | Personal, single-user mock result tracker | Confirmed |
+| Scope | Results only; research is internal, not a course or study tracker | Confirmed |
+| Exam | 2027 150-mark format only | Confirmed |
+| Goals | Current goals applied to compatible historical results; keep dated goal versions | Confirmed |
+| Overall analysis | Include all institutes and difficulty levels by default | Confirmed |
+| Section analysis | Actual section marks and personal goals, without difficulty bonuses | Confirmed |
+| Difficulty | Raw primary metrics; optional research-backed matched period comparison | Confirmed |
+| Frontend | Professional layout; six main pages and approved prototypes | Confirmed |
+| Themes | Light, dark, high-contrast light, high-contrast dark | Confirmed |
+| Backend | Python, Flask, SQLite | Agreed plan |
+| Packaging | Option B: standalone Windows application | Confirmed |
+| Windows delivery | PyInstaller one-folder bundle plus Inno Setup; Waitress production server | Proposed technical choices |
+| Backup | Manual, pre-restore, pre-migration, daily changed-data backup; seven automatic copies | Proposed policy |
+| Startup and shutdown | Local launcher, single running instance, explicit exit; optional tray controller | Proposed technical choices |
+
+Proposed technical choices are the planning defaults, subject to verification and review. They are not claims that implementation has already been tested.
+
+### Working principles
+
+Apply the requested Ponytail, Karpathy Guidelines, and Caveman principles: minimum complete solution, standard library first, small changes, explicit assumptions, clear code, reproducible tests, and concise communication. Do not overengineer. Before changing requirements, state the trade-off and obtain agreement. Keep this plan and research rules synchronized with intentional changes.
+
+## 3. Exam pattern and research knowledge base
+
+### 3.1 Exam configuration
+
+The supplied research package, dated 20 December 2026, identifies this as the published 2027 structure. Cite the research source register for provenance. Recheck the final official brochure/corrigendum before declaring a release current.
+
+| Section | Key | Questions | Maximum marks | Share of total |
+|---|---|---:|---:|---:|
+| Logical Reasoning | LR | 60 | 60 | 40.00% |
+| Abstract Reasoning | AR | 10 | 10 | 6.67% |
+| Quantitative Aptitude | QA | 40 | 40 | 26.67% |
+| Verbal Ability & Reading Comprehension | VARC | 40 | 40 | 26.67% |
+| Total | | 150 | 150 | 100% (before rounding) |
+
+- Duration: 120 minutes; approximately 48 seconds per item on average, not a timing recommendation.
+- +1 per correct answer; no negative marking; five-option English online MCQ according to the research.
+- Default pattern ID: `pattern2027`.
+- The research records a two-attempt announcement (first compulsory, second optional, higher percentile taken) and notes that the detailed 2027 percentile procedure and final schedule require verification. Do not use attempt rules or historical percentile data to score mock tests.
+- Older official formats in research (200 marks, 150 minutes) are reference-only. Do not admit them into V1 entry or analysis.
+- Keep the pattern ID in each mock and goal record. Load maxima once from the validated official 2027 record; do not scatter magic numbers through templates or calculation code. No pattern editor is needed in V1.
+
+Official source identified by supplied research: [CET Cell syllabus, MBA page 2](https://cetcell.mahacet.org/wp-content/uploads/2026/11/Cet_2027_28.pdf#page=2). All other source references are in the supplied `References.md` and `sources.json`.
+
+### 3.2 Preserve the 14-file research package
+
+Input: `MAH_CET_2027(1).zip`. Preserve all 14 research files, with their original content and filenames. Use the nine JSON files at runtime; keep the other five as development/reference documents.
+
+| File | Role |
+|---|---|
+| exam_pattern.json | Versioned official pattern and separate attempt records |
+| syllabus.json | Official scope, study extensions, historical observations |
+| historical_exam_analysis.json | Historical evidence; not an individual prediction |
+| score_percentile_data.json | Disabled publisher estimates and unavailable 2027 mapping |
+| institute_information.json | Provider descriptions and benchmark limitations |
+| difficulty_benchmarks.json | Disabled/unavailable score bonuses; future evidence requirements |
+| analysis_rules.json | Metric specification and proposed default windows |
+| preparation_strategies.json | General section-level review routines |
+| sources.json | Source IDs, URLs, dates, and evidential status |
+| Research.md | Comprehensive report |
+| Methodology.md | Primary mathematical analysis specification |
+| References.md | Complete source list |
+| Limitations.md | Open questions and boundaries |
+| Historical.csv | 34 historical numerical rows; reference-only |
+
+The initial archive was checked for readable JSON, unique record IDs (128 total including 33 source records), and resolvable JSON source IDs. This is a structural check, not independent factual verification.
+
+### 3.3 Knowledge base integration
+
+- Read UTF-8 local files on startup. Validate schema version 1, cutoff, record IDs, required keys, status, source references, and active examination pattern.
+- Validate that each maximum is positive, section keys match LR/AR/QA/VARC, and their sum is 150.
+- Treat null and unavailable as unknown; never substitute fabricated benchmarks.
+- Use reviewed Python functions for formula IDs and rule definitions. Never execute formula strings from JSON with eval/exec.
+- Default recent window is 5; matched blocks are 12 each, minimum per group 3, coverage 75%. These are project safeguards, not validated optimal CET thresholds.
+- Keep score bonus and percentile prediction disabled. User cannot silently enable unsupported adjustments.
+- Source URLs are audit references only. Never fetch them during operation.
+- If the pattern/rules fail validation, stop affected operations with a clear error instead of silently defaulting to an incompatible format.
+- Research should be replaced only via a reviewed release/update; preserve existing pattern IDs and original marks.
+- There is no syllabus-tracking page. General knowledge-based recommendations may use the preparation strategies associated with an observed weak section.
+
+## 4. Technology and architecture
+
+### 4.1 Technology stack
+
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Backend | Python 3 (pin a supported version during implementation) | Core logic, local IO, statistics |
+| Web framework | Flask and Jinja2 | Routing, forms, server-rendered pages |
+| Runtime server | Waitress | Serve production WSGI app locally |
+| Storage | Python sqlite3 + SQLite | Mock, institute, goal storage |
+| Analysis | Python standard library statistics, math, decimal as needed | Tested deterministic metrics |
+| Frontend | HTML5, CSS3, vanilla JavaScript | Responsive professional interface |
+| Charts | Locally bundled Chart.js | Interactive charts |
+| Knowledge | JSON, Markdown, CSV references | Research snapshot |
+| Tests | unittest and temporary SQLite files, Flask test client | Repeatable tests |
+| Packaging | PyInstaller + Inno Setup (proposed) | Windows standalone runtime and installer |
+
+No React, Node build pipeline, Pandas, NumPy, SQLAlchemy, Docker, PostgreSQL, external APIs, or paid hosting. Add further dependencies only if necessary for a confirmed behavior (e.g., a tray implementation).
+
+### 4.2 Architecture and data flow
+
+```mermaid
+flowchart TD
+    U[Local user] --> B[Default browser]
+    B <-->|Loopback HTTP only| W[Waitress and Flask]
+    W --> V[Validate request]
+    V --> D[Database module]
+    D --> S[(SQLite personal records)]
+    W --> A[Analytics engine]
+    D --> A
+    K[Knowledge loader] --> A
+    J[Bundled research JSON] --> K
+    A --> R[Metrics and rule-based insights]
+    R --> W
+    W --> T[Jinja templates and chart data]
+    T --> B
+    D --> BK[Backup and validated restore]
+```
+
+One process hosts the application. It binds only to the loopback interface, not 0.0.0.0. Server-side calculations are authoritative; browser-side validation and charting are presentation aids. Flask reads records, calls pure calculation functions, and passes results to templates. JavaScript handles form totals, filters as needed, tooltips, and theme interactions. A separate REST API is unnecessary for this release.
+
+### 4.3 Module boundaries
+
+| Module | Owns | Must not own |
+|---|---|---|
+| app.py | App creation, routes, request validation coordination, rendering, settings endpoints, safe errors | Statistical formulas or ad hoc SQL |
+| database.py | Initialization, schema version, SQL queries, transactions, CRUD, backup/restore | Presentation logic |
+| analytics.py | Pure functions for metrics, matched analysis, deterministic insights | Flask request state, SQL, file access |
+| knowledge.py | JSON loading, validation, typed/structured pattern and rules | Personal data or network access |
+| launch.py | Writable paths, logging, startup, local port, browser launch, instance guard and shutdown | Marks computation |
+| templates/ | Accessible display and forms | Business logic or untrusted HTML |
+| static/js/ | Interactive chart and input behavior | Authoritative calculations |
+
+Suggested callable responsibilities (names are planning identifiers, not implemented APIs):
+- Database: `init_db`, `list_mocks`, `get_mock`, `create_mock`, `update_mock`, `delete_mock`, `list_institutes`, `get_or_create_institute`, `get_current_goals`, `save_goals`, `list_goal_versions`, `backup_db`, `validate_backup`, `restore_db`.
+- Knowledge: `load_knowledge`, `get_active_pattern`, `get_analysis_defaults`, `get_section_strategies`.
+- Analytics: `overall_summary`, `moving_average`, `section_summary`, `adjacent_block_change`, `difficulty_summary`, `matched_difficulty_change`, `institute_summary`, `generate_insights`.
+- A single query/filter definition should serve history and analytical views so counts do not disagree.
+
+## 5. Project directory
+
+Planned source tree (not generated yet):
+
+```text
+mba_cet_tracker/
+├── app.py
+├── database.py
+├── analytics.py
+├── knowledge.py
+├── launch.py
+├── requirements.txt
+├── README.md
+├── Plan.md
+├── .gitignore
+├── data/                          # dev-only writable data; ignored in Git
+│   └── cet_tracker.db             # created on first development run
+├── backups/                       # development backups; ignored in Git
+├── knowledge_base/
+│   ├── exam_pattern.json
+│   ├── syllabus.json
+│   ├── analysis_rules.json
+│   ├── difficulty_benchmarks.json
+│   ├── historical_exam_analysis.json
+│   ├── institute_information.json
+│   ├── score_percentile_data.json
+│   ├── preparation_strategies.json
+│   └── sources.json
+├── templates/
+│   ├── base.html
+│   ├── dashboard.html
+│   ├── mock_form.html              # shared add/edit
+│   ├── mock_details.html
+│   ├── history.html
+│   ├── analytics.html
+│   ├── goals.html
+│   └── settings.html
+├── static/
+│   ├── css/
+│   │   ├── style.css
+│   │   └── themes.css
+│   ├── js/
+│   │   ├── app.js
+│   │   ├── dashboard.js
+│   │   ├── analytics.js
+│   │   └── mock_form.js
+│   └── vendor/
+│       ├── chart.umd.min.js
+│       └── Chart.js-LICENSE.txt
+├── tests/
+│   ├── test_database.py
+│   ├── test_analytics.py
+│   ├── test_knowledge.py
+│   └── test_routes.py
+├── docs/
+│   └── research/
+│       ├── Research.md
+│       ├── Methodology.md
+│       ├── References.md
+│       ├── Limitations.md
+│       └── Historical.csv
+└── packaging/
+    ├── tracker.spec              # PyInstaller bundle specification, later
+    └── installer.iss             # Inno Setup installer definition, later
+```
+
+Use a root-level small module structure instead of multiple package layers. The installed app uses a per-user writable data directory; it must not write into bundled resources. Do not commit actual databases, backups, logs, or personal settings into source control. Pin tested dependency versions and preserve required third-party licenses. If a tray feature requires a dependency or another module, add it only after confirming its benefit.
+
+## 6. Database and data rules
+
+Exactly three application tables in V1. SQLite schema version can be maintained via PRAGMA user_version; no additional settings or analysis tables required.
+
+### 6.1 institutes
+
+| Column | Type | Constraints and meaning |
+|---|---|---|
+| id | INTEGER | Primary key |
+| name | TEXT | NOT NULL; non-blank; preserve displayed spelling |
+| created_at | TEXT | NOT NULL; ISO-8601 timestamp |
+
+Choose existing names using case-insensitive, trimmed lookup; confirm aliases rather than creating duplicate institutes for spacing or case differences. Enforce uniqueness of canonical names (choose deterministic application normalization and a matching DB constraint/index; don't claim SQLite NOCASE handles all Unicode). No automatic merging of ambiguous names.
+
+### 6.2 mock_tests
+
+| Column | Type | Constraints and meaning |
+|---|---|---|
+| id | INTEGER | Primary key; stable tie-breaker |
+| mock_name | TEXT | NOT NULL; non-blank |
+| institute_id | INTEGER | NOT NULL; FK institutes(id); prevent deletion of referenced institute |
+| test_date | TEXT | NOT NULL; YYYY-MM-DD in user's local calendar |
+| difficulty | TEXT | NOT NULL; Easy / Medium / Hard |
+| pattern_id | TEXT | NOT NULL; pattern2027 for V1 |
+| lr_marks | INTEGER | NOT NULL; integer, 0–60 |
+| ar_marks | INTEGER | NOT NULL; integer, 0–10 |
+| qa_marks | INTEGER | NOT NULL; integer, 0–40 |
+| varc_marks | INTEGER | NOT NULL; integer, 0–40 |
+| notes | TEXT | Optional observations; default empty |
+| created_at | TEXT | NOT NULL; ISO-8601 creation timestamp |
+| updated_at | TEXT | NOT NULL; ISO-8601 edit timestamp |
+
+- Do not store total, percentage, adjusted score, gap, or calculated analytics.
+- Enforce marks and difficulty at the database boundary as well as in Python. Use integer/type checks appropriate for SQLite's affinity rules; explicitly reject fractional values in the request validator.
+- Store raw marks unchanged. A zero is a score, not missing data.
+- Require a completed sitting in the standard 150-mark format; reject 200-mark and incomplete submissions.
+- Order chronologically by test_date, then id (stable even for same-day tests). Recompute after backdated edits.
+- Warn before creating a probable duplicate using provider, name, date and existing result context. Allow intentional distinct sittings after explicit confirmation; avoid double submissions. Keep retakes as separate intentional records; disclose repeat-paper influence when known. V1 has no separate retake identification field; this is a limitation.
+- Never exclude a result simply because its score is low or unusual.
+- Use indexes for date/order and institute lookup; add others only if verified necessary.
+
+### 6.3 goals
+
+| Column | Type | Constraints and meaning |
+|---|---|---|
+| id | INTEGER | Primary key |
+| pattern_id | TEXT | NOT NULL; pattern2027 |
+| lr_target | INTEGER | NOT NULL; 0–60 |
+| ar_target | INTEGER | NOT NULL; 0–10 |
+| qa_target | INTEGER | NOT NULL; 0–40 |
+| varc_target | INTEGER | NOT NULL; 0–40 |
+| effective_at | TEXT | NOT NULL; ISO-8601 timestamp |
+
+- Saving targets creates a new immutable row. Most recent effective_at then id for this pattern is the current goal.
+- First run may have no goal; show prompt to set targets, do not seed invented targets.
+- All displayed comparisons use today's current goal version, explicitly labeled. Older versions are available as history only; no historical-target switching.
+- Total target = sum of all four targets; compute on read.
+- Require all four integer target fields when saving. An explicit zero target means no positive goal for that section: omit its goal ratio, deficit priority, and hit rate; keep zero in total. An all-zero total has no meaningful aggregate attainment rate; display unavailable.
+- When measuring the all-sections hit rate, evaluate every positive section goal; unavailable if none are positive.
+- Do not link mocks to goal IDs in this version: evaluations always use current goals.
+
+### 6.4 Relationships
+
+```mermaid
+erDiagram
+    INSTITUTES ||--o{ MOCK_TESTS : provides
+    INSTITUTES {
+      integer id PK
+      text name
+      text created_at
+    }
+    MOCK_TESTS {
+      integer id PK
+      integer institute_id FK
+      text mock_name
+      text test_date
+      text difficulty
+      text pattern_id
+      integer lr_marks
+      integer ar_marks
+      integer qa_marks
+      integer varc_marks
+      text notes
+      text created_at
+      text updated_at
+    }
+    GOALS {
+      integer id PK
+      text pattern_id
+      integer lr_target
+      integer ar_target
+      integer qa_target
+      integer varc_target
+      text effective_at
+    }
+```
+
+Pattern IDs are references to read-only JSON, not relational foreign keys. Goals have no direct database FK to mocks because current-goal comparisons apply by pattern.
+
+### 6.5 Data integrity and validation contract
+
+| Input/action | Requirement |
+|---|---|
+| Name/provider | Trim whitespace, reject blank, limit sensible input lengths; escape on output |
+| Date | Valid calendar date, not after today; allow backdating |
+| Difficulty | Exact enumerated label; ask user to judge independently of score when possible |
+| Marks/targets | Strict whole numbers, inclusive section limits; reject blank, floats, booleans, non-numeric, out-of-range |
+| Format | Explicit 2027 full mock confirmation; no guessing denominator from scores |
+| Submit | Validate server-side, use DB transaction; success only after commit |
+| Edit | Preserve existing identity and creation time; update modification timestamp |
+| Delete | Explicit confirmation; use POST; no delete through GET |
+| Duplicate | Warn/confirm if likely duplicate; distinguish retakes; no automatic destructive merges |
+| Queries | Parameterized SQL; enable foreign keys on every connection |
+| Goal update | Insert version, recompute all goal-dependent metrics; no old marks rewritten |
+| Error | Explain field or operation, preserve user's valid inputs, never expose raw stack traces |
+
+Use short per-request connections, close reliably, rollback on errors, and handle SQLite locked/unwritable states without dropping records. Timestamps use a consistent machine-readable format. No dedicated analytics table; query and calculate at page load.
+
+## 7. Mathematical analysis engine
+
+This section implements the supplied `Methodology.md` and `analysis_rules.json`, with V1 simplifications explicitly marked. The aim is useful descriptive analysis, not prediction or equating.
+
+### 7.1 Shared definitions
+
+Let sections j be LR, AR, QA and VARC; maximum M = (60, 10, 40, 40). Let x[i,j] be a recorded section mark. Total X[i] = sum_j x[i,j]. Let g[j] be current goal and G = sum_j g[j].
+
+Let n be the number of complete compatible results in the active selection. Sort oldest to newest by test_date then id. Let k = min(5,n) and R be the final k results. Use equal weights across institutes and difficulty levels.
+
+Dashboard defaults to all results. Filters in detailed analytics explicitly define a selected subset; display active selection and sample size so a filtered metric is never mislabeled overall preparation. For difficulty-matched analysis, use the unfiltered multi-difficulty selection (or a date/provider subset still containing sufficient difficulty overlap); disable when a single difficulty is selected.
+
+Store full-precision numbers during computation. Display marks/averages with up to two decimal places; percentages round half up to two where needed; retain denominators. An unavailable value is shown as an em dash with an explanation, not 0.
+
+### 7.2 Overall metrics
+
+| Metric | Formula / definition | Display gate |
+|---|---|---|
+| Latest score | X[n] | n >= 1 |
+| Total mocks | n | n >= 0 |
+| Current performance | mean(X in R) | n >= 1; provisional until 5 |
+| All-history average | sum(X) / n | n >= 1 |
+| Typical score | median(X) | n >= 3 |
+| Highest/lowest | max/min(X); date, institute, difficulty; ties | n >= 1 |
+| Score percent | 100 × X / 150; label as percent of marks, not percentile | n >= 1 |
+| Moving average | mean of last min(5,i) scores at each point i | n >= 1; first four provisional |
+| Signed goal gap | current − G | n >= 1 and goal defined |
+| Improvement needed | max(0, G − current) | n >= 1 and positive combined goal |
+| Goal attainment | 100 × current / G | G > 0 and n >= 1; may exceed 100% |
+| Goal hit count | count(X >= G) out of n | G > 0 and n >= 1 |
+| Goal hit rate | 100 × hits / n | G > 0 and n >= 5 |
+| Recent consistency | sample SD of R | mathematically defined for k >= 2; display from 5 |
+| Recent change | mean(last 5) − mean(previous 5) | n >= 10; no overlapping blocks |
+| All-positive-sections hit | count of mocks meeting every positive section goal | >= 1 with at least one positive goal; rate at >= 5 |
+
+Sample standard deviation for values y of length m:
+```text
+mean = sum(y) / m
+SD = sqrt(sum((y_i - mean)^2) / (m - 1))
+```
+A stable low score is not automatically good. Do not define arbitrary good/bad consistency thresholds. Show the actual variability and interpret it descriptively.
+
+### 7.3 Section metrics
+
+Compute every section from actual marks over the same complete mocks and recent window.
+
+| Metric | Formula |
+|---|---|
+| Recent average a[j] | mean(x[i,j] for i in R) |
+| All-history average | mean of section marks over all selected results |
+| Share of maximum p[j] | 100 × a[j] / M[j] |
+| Goal achievement q[j] | 100 × a[j] / g[j] if g[j] > 0; otherwise unavailable |
+| Missing marks d[j] | max(0, g[j] − a[j]) for positive goals |
+| Proportional missing marks | 100 × d[j] / M[j] |
+| Hit count and rate | count(x[i,j] >= g[j]) / n for positive goals; same display gates as overall |
+| Best and worst | extrema of actual section marks |
+| Consistency | sample SD of recent section values; display from 5 |
+| Fair variability comparison | 100 × section SD / M[j] |
+| Section change | last 5 section mean − previous 5 section mean, n >= 10 |
+| Strength/weakness | highest/lowest p[j], n >= 3; show ties |
+
+Priority sorts positive goal deficits d[j] descending. Show the proportion of the section maximum as context. Raw marks matter for improving the total; proportional metrics compare different section sizes. A section can have the largest deficit due to an ambitious goal rather than intrinsically low ability. Do not conflate lowest p[j] (observed share) and largest d[j] (goal shortfall).
+
+Total shortfall is not always the sum of section deficits: a surplus in one section can offset a deficit in the overall score. Show both explicitly. The gap of the mean is not the mean of per-mock deficits. A fractional deficit refers to an average, not fractional marks required on an individual test.
+
+### 7.4 Difficulty handling — critical requirements
+
+Difficulty is a subjective label, not a calibrated numerical difficulty estimate. In particular:
+- Never add 10 marks to a hard test or subtract marks from an easy test.
+- Never change goals based on that label or predefine section-level expected marks.
+- Hard 100 versus Easy 110 does not establish which reflects greater ability.
+- All valid results contribute equally to primary metrics.
+- Show actual difficulty mix and per-difficulty descriptive counts, recent averages (if sufficient), and distributions.
+- Institute averages are not tests of the institutes' quality and cannot adjust scores.
+
+### 7.5 Difficulty-matched comparison algorithm
+
+A separate secondary summary compares two groups under the same difficulty composition. It is not an adjusted mark for an individual mock.
+
+1. Require at least 24 eligible mocks; choose the most recent 24 by stable order.
+2. Split into consecutive non-overlapping older and newer blocks of 12.
+3. Group each block by the three difficulty labels. Decide the grouping before observing the result; V1 uses difficulty only.
+4. Retain shared levels with >= 3 observations in each block.
+5. Require at least two shared levels and >= 75% retained coverage in each block (9 of 12 each). Otherwise withhold combined matched result and say why. If one level is comparable, optionally show it as a named descriptive category, not as a mixed result.
+6. Compute shared pooled weights from retained observations, then apply the identical weights to the older and newer group means.
+7. Display raw change, matched change, block dates/counts, included/excluded levels, weights, per-level means/SD and coverage. Show provider-mix changes and note limitations.
+8. Never overwrite any original score. Do not chain comparisons using changing reference weights; V1 presents one paired comparison, not a synthetic adjusted time series.
+9. Do not apply whole-test adjustment to sections. Provider×difficulty matching can be deferred until adequate history and justified need.
+
+```text
+H = eligible shared difficulty levels
+w[h] = (n_old[h] + n_new[h]) / sum over H of (n_old + n_new)
+B_old = sum over H of w[h] × mean_old[h]
+B_new = sum over H of w[h] × mean_new[h]
+matched_change = B_new - B_old
+raw_change = mean(newer 12) - mean(older 12)
+coverage_t = retained observations in block t / 12
+```
+
+Example from research:
+
+| Difficulty | Older n | Older mean | Newer n | Newer mean | Shared weight |
+|---|---:|---:|---:|---:|---:|
+| Easy | 6 | 120 | 3 | 123 | 9/24 |
+| Medium | 3 | 110 | 3 | 113 | 6/24 |
+| Hard | 3 | 95 | 6 | 98 | 9/24 |
+
+Older raw = 111.25, newer raw = 108, raw change = -3.25. Older matched = 108.125, newer matched = 111.125, matched change = +3. Both blocks have 100% coverage.
+
+Interpretation: all three represented difficulty groups improved, while the newer group contained more hard tests. This is a descriptive matched change and does not prove ability change or exam prediction. Optional uncertainty diagnostic from Methodology.md may be added only with adequate cell variance and a clear interpretation; omit significance badges and unsupported confidence scores.
+
+### 7.6 Institute analysis
+
+Group by confirmed institute ID. Display count, date range, average, best, recent comparable results, and difficulty label mix. A provider with fewer than three mocks has insufficient data for comparative averages on the institute chart; it can still be listed with raw results and a provisional label. No causal quality rankings, provider-wide difficulty classification, or predicted CET percentile.
+
+### 7.7 Metric availability by data size
+
+| Eligible results | Interface behavior |
+|---|---|
+| 0 | No data; add first mock; goals can still be set |
+| 1–2 | Raw results, best, provisional current average, target gaps if set |
+| 3–4 | Add median, observed section strengths; all recent metrics provisional |
+| 5–9 | Display five-mock average, consistency, hit rates, section priorities |
+| 10–23 | Add two-block five-mock raw change |
+| 24+ | Attempt matched comparison only if overlap gates pass |
+
+These gates are proposed safeguards, not guarantees of statistical validity. Dates, count, selection, units, and goal version context should be visible.
+
+### 7.8 Worked reference fixture
+
+Use this fixture in automated analytics tests:
+
+| Mock | Provider | Level | LR | AR | QA | VARC | Total |
+|---|---|---|---:|---:|---:|---:|---:|
+| 1 | A | Hard | 40 | 6 | 24 | 30 | 100 |
+| 2 | B | Easy | 44 | 8 | 27 | 31 | 110 |
+| 3 | A | Medium | 46 | 7 | 28 | 32 | 113 |
+| 4 | B | Hard | 43 | 8 | 25 | 31 | 107 |
+| 5 | A | Easy | 47 | 9 | 31 | 33 | 120 |
+
+Goals = (45,8,30,32); total G=115.
+
+| Section | Mean | % maximum | % goal | Missing marks | Hits |
+|---|---:|---:|---:|---:|---:|
+| LR | 44 | 73.33 | 97.78 | 1 | 2/5 |
+| AR | 7.6 | 76 | 95 | 0.4 | 3/5 |
+| QA | 27 | 67.5 | 90 | 3 | 1/5 |
+| VARC | 31.4 | 78.5 | 98.13 | 0.6 | 2/5 |
+
+Total mean 110, median 110, best 120, worst 100, sample SD 7.3824... marks, attainment 95.65%, 1/5 total target hits (20%), overall gap 5; mean nonnegative per-mock shortfall 6 (optional, not displayed as the primary gap). QA is top improvement priority and lowest observed percent maximum; VARC is highest observed percent maximum.
+
+## 8. Recommendation engine
+
+Use rules and the local research knowledge base, no AI. Give a short, factual observation together with its basis, sample period and limitation if relevant.
+
+| Trigger | Example insight |
+|---|---|
+| Positive section deficit | QA needs 3 additional marks on average to meet its target. |
+| Largest priority | Prioritize QA review; its deficit contributes the largest share of missing section marks. |
+| Goal attained overall but section missed | Overall goal achieved; QA remains below its own target. |
+| Recent comparison positive/negative | Recent raw average rose/fell by X marks vs previous five. |
+| Difficulty/provider mix changed | Mock composition shifted; raw changes may partly reflect test selection. |
+| Matched result available | Under the same difficulty mix, observed recent performance changed by X marks; show coverage. |
+| Match not available | Need two blocks of 12 with adequate shared difficulty groups. |
+| Variation | Recent sample SD is X marks; review fluctuations alongside score level. |
+| No goal | Set section targets to calculate improvement requirements. |
+| Weak-section recommendation | Consult the provider review; identify whether errors are due to knowledge, timing or misreading; select a relevant routine from preparation_strategies.json. |
+
+Use measured section data only. Never infer weakness in algebra, geometry, vocabulary, accuracy, speed, topic mastery, exam readiness, or probability of admission from totals alone. Do not present any generic advice as a diagnosis. Limit dashboard to the most useful 2–4 distinct insights, with details on Analytics.
+
+## 9. User interface design
+
+### 9.1 Visual system
+
+Professional, restrained analytical dashboard. Approved navigation: Dashboard, Add Mock, Mock History, Analytics, Goals, Settings. Desktop sidebar with current page highlighting, page heading, theme selector, and content panels; smaller viewport gets a collapsible sidebar. Reuse a single base template, consistent cards and charts, typography, spacing, focus outline, and form controls.
+
+- Prefer system fonts for offline reliability; no CDN fonts or assets.
+- Strong hierarchy: key metrics, evidence chart, actions, then interpretation.
+- Avoid decorative text, unnecessary badges and animation.
+- All chart axes, tooltips, legends and values must be legible.
+- Use labels, shapes, line styles, numbers or patterns in addition to color (especially difficulty and positive/negative trends).
+- Accessible keyboard navigation, focus visibility, semantic markup, form labels, validation feedback, and text/table alternatives for chart data.
+- Minimize transitions; honor reduced-motion preference. Responsive layout without horizontal clipping other than contained scrollable wide tables.
+
+### 9.2 Four required themes
+
+| Theme | Main background | Primary text | Accent example | Intent |
+|---|---|---|---|---|
+| Light | #F8FAFC | #1E293B | #2563EB | Neutral professional default |
+| Dark | #111827 | #F1F5F9 | #38BDF8 | Readable low-glare view |
+| High contrast light | #FFFFFF | #000000 | #0039A6 | Strong boundaries and readable labels |
+| High contrast dark | #000000 | #FFFFFF | #FACC15 | High contrast text and controls |
+
+Examples, not validated final palettes. Verify all actual state combinations, chart colors and focus controls. Aim for WCAG AA contrast (4.5:1 normal text, 3:1 large text/UI graphical elements where applicable); high contrast themes should use stronger contrast wherever practical. No claim of formal accessibility certification.
+
+Implement one shared CSS layout in style.css and design tokens in themes.css. Use variables for surface, text, muted text, borders, accent, success/warning/error, charts and focus. Switching theme updates charts without mutating data. Persist selection across restarts. **Planning clarification:** use per-user settings.json as authoritative theme storage (browser cache/localStorage optional) so changing fallback localhost ports does not reset it; an earlier proposal used localStorage alone. Default light, allow all four; no theme-specific HTML copies.
+
+## 10. Pages, routes, and workflows
+
+### 10.1 Navigation and route contract
+
+| Method | Route | What it does |
+|---|---|---|
+| GET | / | Combined dashboard |
+| GET, POST | /mocks/add | Add result and return to dashboard/history |
+| GET | /mocks | Search, filters, sorting, pagination if needed, two-mock selection |
+| GET | /mocks/<id> | Detailed result |
+| GET, POST | /mocks/<id>/edit | Shared form with existing values |
+| POST | /mocks/<id>/delete | Confirm deletion |
+| GET | /analytics | Four tabs and compatible filters |
+| GET, POST | /goals | Current targets, update, history |
+| GET, POST | /settings | Settings and theme persistence |
+| POST | /backup | Create consistent local backup |
+| POST | /restore | Validated preview then confirmed restore |
+| POST | /settings/theme | Optional small endpoint for header theme updates |
+
+A two-mock comparison can use selected IDs on /mocks or /analytics without adding a new main page. Use server-rendered query parameters or minimal local JavaScript for filters. On successful mutations, use POST/redirect/GET to prevent accidental duplicate submissions. Return safe not-found errors for invalid IDs, validation errors for bad submissions and friendly recoverable error pages.
+
+### 10.2 Dashboard (default home)
+
+Purpose: understand preparation quickly, combined across every compatible institute and difficulty.
+
+```text
+┌──────────────┬───────────────────────────────────────────┐
+│ CET Tracker  │ Dashboard                    Theme   Add  │
+│ Dashboard    ├──────────┬──────────┬────────┬────────────┤
+│ Add Mock     │ Current  │ Best     │ Mocks  │ Total goal │
+│ Mock History ├──────────┴──────────┴────────┴────────────┤
+│ Analytics    │ Goal progress and improvement needed      │
+│ Goals        ├───────────────────────────────────────────┤
+│ Settings     │ Actual scores + 5-mock mean + target line  │
+│              ├──────────────────────────┬────────────────┤
+│              │ Four section bars        │ Priorities     │
+│              │ actual/max/target/deficit│ and insights   │
+│              ├──────────────────────────┴────────────────┤
+│              │ Recent change / consistency / mix context │
+└──────────────┴───────────────────────────────────────────┘
+```
+
+- Current performance card = latest up-to-five mocks, not last score; show denominator and n.
+- Best, total completed, current overall target and marks required; latest score separately where helpful.
+- Goal attainment bar (cap bar visually at 100%, display actual numeric attainment even above 100%).
+- Line chart: raw totals with distinct difficulty marker shapes/colors; trailing-five mean; current target line if set. Tooltip shows date, mock, institute, difficulty, total; first four mean points provisional.
+- Four normalized section bars (0–100% of section maximum) with goal marker and raw average, target, and deficit. Do not display an invented target when none exists.
+- Recent previous-five comparison and consistency when eligible.
+- Priorities sorted by missing marks; display total target gap separately from sum of section deficits.
+- Short useful insights and difficulty mix/availability summary; detailed matching on Analytics.
+- Default all results, no forced difficulty separation. Dashboard must show when no goals, no mock results, or insufficient data.
+- Add mock button and routes to detailed analysis.
+
+Illustrative UI values from planning: current 115/150, best 123, ten mocks, goal 130, attainment 88.46%, improvement needed 15; section averages (47,8,27,33), section goals (52,9,34,35), deficits (5,1,7,2), priority QA then LR then VARC then AR. These are sample values only, not initial seeded personal data.
+
+### 10.3 Add/Edit Mock
+
+- Header references MAH MBA/MMS CET 2027, full mock only, 150 max.
+- Required: mock name, institute, test date, overall difficulty, LR, AR, QA, VARC. Notes optional.
+- Institute search/select existing providers, add new provider without leaving page; prefilled names from research may be offered as suggestions but do not seed fake results.
+- Date defaults to today but can be edited. Difficulty must be explicitly selected; encourage labeling independent of actual marks.
+- Section labels show maxima 60,10,40,40. Auto-calculate preview total and percent only when all marks valid.
+- Inline validation and consolidated server failure message; keep entered values. Saving must require complete entries and duplicate handling.
+- Edit shares form, prefilled, preserves original ID.
+- Submit, cancel, back to appropriate page; no file uploads.
+
+### 10.4 Mock History and detail
+
+- Columns: date, mock name, institute, difficulty, raw total, target gap (if defined), actions. Show section values in detail/expanded row.
+- Search by mock name and institute, filters by provider, difficulty, date range, recent count if useful, sorting by date and score.
+- Default latest first on history; calculations still use ascending chronological order.
+- View details including raw four marks, total, current goal comparison, date, notes and metadata.
+- Edit, delete with explicit confirmation; show empty/no-match state.
+- Select two results to compare original totals and four section values side by side, including date/difficulty/provider and current target gaps. Show raw differences only, do not imply calibrated performance ordering across difficulties.
+- No auto-exclusion of low scores.
+
+### 10.5 Analytics (four tabs)
+
+**Overall:** raw trend, moving average, target, overall and recent means, median, extrema, sample consistency, latest five vs prior five, target-hit counts/rates and all-positive-sections hits.
+
+**Sections:** four-section selector, raw trend with target, percent-of-maximum comparison, recent/all-time averages, best/worst, consistency, goal hit rate, recent change, deficit and proportional deficit.
+
+**Difficulty:** counts and raw averages per label, recent and prior difficulty mixes, matched comparison requirements, result (if eligible) with two block summaries, same weights, per-level counts/means/spreads, coverage, excluded groups, raw vs matched change, explicit limitations. No individual adjusted scores or independent preparation journeys.
+
+**Institutes:** group counts, date ranges, average, best, difficulty mix; descriptive only, show sparse data. Do not label a provider harder, better, or predictive.
+
+Filters: institute (all/specific), difficulty (all/easy/medium/hard), date range (all/custom/recent presets), recent mock count (all/3/5/10 when useful). Define filter order: select pattern, apply provider/difficulty/date, order, then take recent N. Always show selected sample and date range. Show filtered selection label; matching requires adequate shared levels, so disable matching in single-level filters. A section selector affects only section-specific presentation, not overall totals.
+
+### 10.6 Goals
+
+- Four whole-number targets on the same bounds as actual marks.
+- Display calculated total (max 150) and percent of maximum; no hardcoded prefilled target.
+- Show current section mean and gaps alongside target when data exists.
+- Save as new dated version; current goals update every comparison after redirect.
+- Display prior goal rows, date, each target and total. Old goal versions are reference only.
+- Handle no goals and zero goals safely as defined in section 6.3.
+
+### 10.7 Settings
+
+- Theme selection, current version, read-only active 2027 pattern summary.
+- Backup now, backup list/date, restore preview, confirm and recover.
+- Display writable personal data path and instructions for copying backups outside the device.
+- Optional opening of data folder and application information through local launcher integration.
+- Do not add network controls, custom formulas, pattern editing, user roles or arbitrary difficulty offsets.
+
+## 11. Application lifecycle and offline operation
+
+### 11.1 Start sequence
+
+1. Determine read-only bundled resource path vs writable per-user data path.
+2. Acquire a single-instance guard; if already running and verified, bring existing page forward/open its browser URL rather than start another process.
+3. Initialize logging, database schema and validate existing DB; never reset a damaged/old database silently.
+4. Load and validate knowledge files and preferences.
+5. Start Waitress bound to 127.0.0.1. Proposed port 8765; if occupied, reserve an available loopback port safely (do not open an unrelated service).
+6. Wait for a local health response identifying this app before opening the default browser; handle browser launch failure by displaying the correct local URL.
+7. Run until explicit exit; close connections and stop accepting requests on shutdown.
+
+Optionally implement a small tray controller with Open Dashboard, Backup, Open Data Folder, About and Exit. If a tray dependency or lifecycle complexity proves disproportionate, provide a minimal launcher window/explicit shutdown mechanism as a reviewed alternative. Closing a browser tab is not shutdown. Do not silently leave an unidentifiable server process running.
+
+### 11.2 Offline runtime and security
+
+- Bundle Python runtime, Flask dependencies, Waitress, templates, local JS/CSS/vendor licenses and research files.
+- No CDN, external HTTP requests, analytics/telemetry, fonts, auto-updates or network-bound page content.
+- Only loopback address; never bind publicly. No remote access or login UI.
+- Localhost is not automatically immune to browser-origin attacks. Protect state-changing POST forms using session CSRF token, restrict accepted host/origin as appropriate, validate inputs, escape HTML and safely serialize chart JSON. Keep secret generated locally, not global/fixed.
+- Avoid unsafe file paths: backup and restore only validated managed files or explicitly selected local files; reject traversal, oversized/invalid files, and untrusted content.
+- No shell execution from user-controlled notes/name/institute, formulas, or filenames.
+- Limit logs to relevant operational errors; avoid full personal marks/notes, cookies, secrets, and external reporting.
+- Local files are not inherently encrypted or protected from other users with OS access. Use ordinary Windows account/folder permissions and optionally copy backups to a trusted drive; do not claim encryption.
+
+## 12. Backup, restore, and privacy
+
+### 12.1 Backup policy
+
+| Type | Behavior |
+|---|---|
+| Manual | Create on request from Settings/tray |
+| Automatic | At most once per local day when app is used and data changed since relevant backup; keep latest seven automatic copies |
+| Pre-restore | Mandatory recovery backup of current valid database |
+| Pre-migration | Backup before schema changes; retain recovery copy |
+| Manual/recovery retention | Never auto-delete unless user explicitly chooses a policy later |
+
+Use SQLite's backup API to get a consistent snapshot rather than copying a writable DB blindly. Name backups with date/time and category to avoid overwriting. Verify integrity/schema before reporting success. Keep backups out of installation folder. No cloud sync. Explain that same-device backups do not protect against disk loss.
+
+### 12.2 Restore sequence
+
+1. User selects existing backup or a local backup file.
+2. Open it read-only, check SQLite integrity, schema version, required tables/columns, value constraints, pattern IDs, and FK integrity; reject incompatible newer or invalid data.
+3. Preview path, timestamp, record count, institutes and goal versions. Clearly state that existing personal data will be replaced, not merged.
+4. User explicitly confirms.
+5. Quiesce application database writes and close connections; create verified pre-restore recovery backup. If it fails, stop.
+6. Restore via staged/atomic safe replacement or SQLite backup into a controlled destination, avoiding live-file/WAL hazards. Ensure no destructive step if validation fails.
+7. Reopen and validate; on failure recover original database and report outcome. Refresh dashboard only after successful restore.
+
+Schema migration is explicit and versioned. Unknown higher schema version -> safe error; never drop/recreate tables. Preserve personal data on upgrade and normal uninstall (document where it remains). Uninstall deletion, if ever offered, requires separate explicit action.
+
+## 13. Windows packaging
+
+**Confirmed distribution: Option B, standalone Windows application.** Source development happens normally; final users do not need separate Python or packages installed.
+
+Proposed delivery: PyInstaller one-folder mode, Inno Setup installer, Waitress local server, desktop shortcut. Initial target Windows 10/11 x64; support must be tested, not assumed. Build tool and dependency versions need to be selected and pinned during implementation. Windows executable should be built/tested on Windows, not assumed cross-compilable from a different OS.
+
+### 13.1 Installed layout
+
+```text
+C:\Program Files\MBA CET Tracker\
+├── MBA CET Tracker.exe
+└── _internal\
+    ├── Python runtime and dependencies
+    ├── templates\
+    ├── static\
+    └── knowledge_base\
+```
+
+Proposed per-user writable location:
+
+```text
+%LOCALAPPDATA%\MBA CET Tracker\
+├── data\
+│   └── cet_tracker.db
+├── backups\
+│   └── <category>_YYYY-MM-DD_HHMMSS.db
+├── settings.json
+└── logs\
+    └── app.log
+```
+
+- No writes to Program Files by normal application execution.
+- Installer may require elevated install permissions; normal use does not.
+- Include read-only assets and license notices in bundle. First start creates user data if absent; installer must not bundle or seed anyone's real mock result database.
+- Verify runtime can locate resources in development and bundled contexts.
+- Upgrades replace only program resources, maintain personal data, and migrate SQLite safely if needed.
+- Uninstall removes installed resources, not personal data by default.
+- Installation and normal operation should be possible offline from the provided package. Fetch dependencies/build tools during development, not end-user startup.
+- Code signing availability is not assumed; an unsigned installer may trigger Windows warnings. Do not instruct users to disable antivirus or security features.
+
+### 13.2 Release artifacts
+
+- Tested standalone installer (planned name e.g. MBA_CET_Tracker_Setup.exe).
+- Versioned application source and dependency manifest for development.
+- README covering install, start/exit, theme switch, data location, backup, restore, upgrade and uninstall.
+- Research snapshot provenance and license notices.
+- Test results and known limitations.
+
+A tray controller, installer signing, port fallback and installer permission behavior require actual Windows verification. No package has been generated yet.
+
+## 14. Development roadmap
+
+Build in small reviewable stages. Keep the user as developer/decision-maker: show changes, reasoning, test result, and unresolved items at each gate; do not expand scope silently.
+
+### Stage 1 — Bootstrap and project setup
+- Establish source tree, environment, requirements, Git exclusions, version and README.
+- Copy all 14 research files into planned locations without rewriting contents.
+- Start a minimal local Flask page, verify local resource loading and no remote dependencies.
+- **Done when:** startup works in development and source files are accounted for.
+
+### Stage 2 — Database foundation
+- Define schema and schema version, foreign keys, constraints, stable ordering and indexes.
+- Implement safe initialization, institute lookup/create, goals versioning, mock CRUD.
+- Handle missing/invalid DB and transactions safely.
+- **Done when:** temp-db tests prove CRUD, invalid-input rejection, duplicate warning and persistence; no real data used.
+
+### Stage 3 — Knowledge base
+- Parse and validate JSON schemas, source references, active pattern, bounds and disabled benchmarks.
+- Provide read-only pattern/rules/strategies to app.
+- **Done when:** valid snapshot loads, invalid pattern/id/source fixtures fail safely.
+
+### Stage 4 — Analysis engine
+- Implement totals, recent/all-history stats, section goals/deficits/hits, moving average, variability, adjacent raw comparison.
+- Implement difficulty distributions and weighted matched comparison with all gates.
+- Add institute summaries and deterministic insights.
+- **Done when:** fixtures reproduce Methodology.md, edge cases are covered and no marks are mutated.
+
+### Stage 5 — Shared frontend and themes
+- Build base layout, sidebar, forms, cards, styles and four theme tokens.
+- Bundle Chart.js and local resources. Theme settings persistence.
+- Check keyboard navigation, focus and contrast; use chart labels and text alternatives.
+- **Done when:** all four themes are legible, consistent, persistent and work offline.
+
+### Stage 6 — Mock and goal management
+- Add/edit/details/history forms, institute selection, live total, duplicate confirmation, filters, delete dialog, two-record comparison.
+- Current goal edit/save with history and recalculated overall target.
+- **Done when:** real browser workflows and route tests confirm data changes and goal updates are correct.
+
+### Stage 7 — Dashboard
+- Implement combined cards, raw chart, moving average, goal markers, section bars, priorities, insights and empty states.
+- Ensure n, range, units, current-goal label and provisional states are visible.
+- **Done when:** all metrics agree with fixed fixtures and edits are reflected without stale cached results.
+
+### Stage 8 — Detailed analytics
+- Build Overall, Sections, Difficulty and Institutes tabs.
+- Implement consistent filter contract; expose matched overlap, coverage and limitations.
+- **Done when:** visual and automated checks validate filter counts, no-data states, single-level suppression and matched examples.
+
+### Stage 9 — Data protection and settings
+- Implement backup/restore, retention, settings and safe shutdown.
+- Protect state-changing endpoints and test failed operations.
+- **Done when:** backup/restore recovers known data and failed restore leaves original unchanged.
+
+### Stage 10 — Launcher and packaging
+- Verify single-instance behavior, resource paths, loopback port/health, persistent preferences and explicit exit.
+- Build/test PyInstaller bundle on Windows; create Inno Setup installer; verify install/update/uninstall.
+- Add tray only if its lifecycle is reliable; user can always exit explicitly.
+- **Done when:** clean Windows test machine with no separately installed Python can install, start, use and exit offline; updates preserve data.
+
+### Stage 11 — Final acceptance and delivery
+- Run full automated suite, inspect all pages and four themes at desktop and narrow widths.
+- Exercise offline workflow with network disconnected, data migration, backup/restore and app relaunch.
+- Reconcile release against research snapshot and official pattern before declaring it current; document unresolved source limitations.
+- **Done when:** all mandatory acceptance tests pass; any remaining limitation is disclosed with user approval. Deliver installer, source, README and test summary.
+
+## 15. Testing and acceptance
+
+### 15.1 Automated tests
+
+| Suite | Required coverage |
+|---|---|
+| test_database.py | Empty init, FKs, legal endpoints of marks/goals, reject invalid/missing/fractional marks, ordering, institute reuse, distinct sittings, edit/delete, goal version persistence, reopen DB, backup/restore integrity |
+| test_knowledge.py | Valid supplied snapshot, missing/invalid JSON, missing source reference, duplicate ID, wrong section count/sum, disabled benchmarks |
+| test_analytics.py | Worked 5-mock fixture; 0/1/2/3/4/5/9/10/23/24 result gates; zero goals; unset goals; ties; identical marks SD 0; mixed composition; insufficient overlap; 2 eligible groups; coverage threshold; no arbitrary adjustments |
+| test_routes.py | Forms, CSRF, invalid route IDs, GET not destructive, filter/date/range semantics, success redirects, theme persistence, current goals and history, empty states, restore failure |
+
+Tests use synthetic fixtures and temporary databases, not the user's data. No external network. Compare float results with tolerance, check display rounding separately. Include explicit check that goals updated later do not alter stored mock rows. Verify previous-five versus current-five comparison uses non-overlapping records and matched 12+12 uses the latest 24 chronologically.
+
+### 15.2 Manual/UI tests
+
+- Add a full valid mock, then edit its section mark, check total and analytics everywhere.
+- Try blank, negative, decimal, over-maximum and invalid-date entries; field and server both reject.
+- Confirm zero marks save; zero goal yields undefined ratio; missing goal hides gap metrics.
+- Save new goal, verify old version retained and history uses current goal.
+- Verify all results included by default; choose filters, verify counts/period and chart labels.
+- Verify initial 0–4, 5, 10 and 24+ result states; test insufficient match overlap.
+- Test difficulty-matched fixture gives raw minus 3.25 and matched plus 3.
+- Keyboard navigation, error focus, labels, readable chart tooltips/legends/alternatives; high-contrast themes distinguish data without color alone.
+- Check light/dark/high-contrast light/high-contrast dark on dashboard, form, history, analytics, goals, and settings.
+- Resize desktop and narrow view; no clipped text, inaccessible controls or unusable table.
+- Create backup, change data, restore old backup, confirm restore preview and automatic safety backup; reject corrupt/incompatible file.
+- Disconnect network, reload all pages and perform core operations; verify no remote requests.
+- Simulate port conflict, duplicate launch, browser failure, invalid DB, unwritable directory, close and relaunch.
+- Verify clean Windows install with no separately installed Python; update and uninstall leave personal data as designed.
+
+### 15.3 Release checklist (not yet run)
+
+- [ ] Standalone Windows installer works on supported target machine.
+- [ ] All application pages, assets, analysis and backup work with internet disconnected.
+- [ ] SQLite records persist through restart and upgrade/reinstall.
+- [ ] All compatible 2027 results contribute to the default combined analysis.
+- [ ] Mathematics matches the supplied research fixtures.
+- [ ] No unsupported score bonus, readiness score, official percentile prediction, or topic diagnosis.
+- [ ] All four professional themes render consistently and pass practical accessibility checks.
+- [ ] Duplicate warnings, edit/delete confirmations, and validation protect personal records.
+- [ ] Current-goal comparisons and saved goal history behave as agreed.
+- [ ] Backup and restore recover test data; failure never destroys current data.
+- [ ] Local server loopback only; mutation safeguards and safe shutdown verified.
+- [ ] All research files and sources are accounted for; limitations remain visible.
+- [ ] User reviews the release, test summary, and any remaining known issues.
+
+## 16. Risks, deferred features, and review gates
+
+| Risk / limitation | Handling |
+|---|---|
+| Official exam rules may change | Recheck current official brochure/corrigendum before release; keep pattern version and sources |
+| Subjective difficulty and provider mix | Combine raw results, disclose mix, use matched comparison only when eligible |
+| Small or non-independent samples | Provisional states, count/coverage, no causal or significance claims |
+| Topic/accuracy/speed unavailable | Do not infer from section totals; general review suggestions only |
+| Same paper retakes | Warn about duplicates and preserve distinct sittings; explicit retake metadata deferred |
+| Old 200-mark paper accidentally entered | Require 2027 full-mock confirmation; enforce maxima; no automatic conversion |
+| Data loss / update conflicts | Per-user data, transactional writes, backup before migrations/restore, recovery process |
+| Localhost attack surface | Loopback binding, CSRF and origin/host checks, safe file/SQL handling |
+| Theme across fallback ports | Persist preference in local settings rather than relying solely on browser origin |
+| Windows dependencies and installer warnings | Test on clean Windows, disclose signing and supported versions |
+| Excess complexity | Avoid speculative layers, APIs, accounts, advanced statistical models or dashboard customization |
+
+Deferred explicitly: automatic difficulty equating, Z-scores or cohort percentiles, historical-goal toggle, 200-mark support, provider×difficulty matching, advanced slope/outlier/EMA metrics, time/accuracy tracking, topic tracking, remote sync, reports/export, and multi-user support. The research covers several of these as possibilities; none is required for V1. Revisit only with genuine evidence or a clear user requirement.
+
+### Final planning summary
+
+The user has approved the core requirements, 2027-only pattern, current targets with history, combined analysis, six UI pages, professional four-theme design, and standalone Windows distribution. The architecture, three tables, formulas, routes, backup policy, launcher details, and build sequence above are the proposed implementation baseline.
+
+This document consolidates planning, not working software. No code, database, installer or tests have been implemented yet. Research source URLs were preserved from the supplied archive, not independently reverified here. Packaging choices (PyInstaller, Inno Setup, Waitress), seven automatic backups, optional tray controller, preferred port, file paths and settings persistence refinements are technical proposals to verify during development.
+
+**Next action after approval:** Stage 1 only — initialize the project, preserve the research snapshot, establish dependency versions and a minimal local application. Review and verify that stage before beginning database implementation.

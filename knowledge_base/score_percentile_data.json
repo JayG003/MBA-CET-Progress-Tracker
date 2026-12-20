@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "estimate2022",
+      "exam_year": 2022,
+      "value": {
+        "percentile": 99.9,
+        "raw_range_200": [
+          150,
+          150
+        ],
+        "usable_for_prediction": false
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "publisher_estimate",
+      "confidence": "low",
+      "limitations": "No shift distributions or reproducible sample. Never convert to a 2027 target.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "estimate2023",
+      "exam_year": 2023,
+      "value": {
+        "percentile": 99.9,
+        "raw_range_200": [
+          150,
+          150
+        ],
+        "usable_for_prediction": false
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "publisher_estimate",
+      "confidence": "low",
+      "limitations": "No shift distributions or reproducible sample. Never convert to a 2027 target.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "estimate2024",
+      "exam_year": 2024,
+      "value": {
+        "percentile": 99.9,
+        "raw_range_200": [
+          150,
+          150
+        ],
+        "usable_for_prediction": false
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "publisher_estimate",
+      "confidence": "low",
+      "limitations": "No shift distributions or reproducible sample. Never convert to a 2027 target.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "estimate2025",
+      "exam_year": 2025,
+      "value": {
+        "percentile": 99.9,
+        "raw_range_200": [
+          147,
+          150
+        ],
+        "usable_for_prediction": false
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "publisher_estimate",
+      "confidence": "low",
+      "limitations": "No shift distributions or reproducible sample. Never convert to a 2027 target.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "estimate2026",
+      "exam_year": 2026,
+      "value": {
+        "percentile": 99.9,
+        "raw_range_200": [
+          149,
+          150
+        ],
+        "usable_for_prediction": false
+      },
+      "source_ids": [
+        "E"
+      ],
+      "verification_status": "publisher_estimate",
+      "confidence": "low",
+      "limitations": "No shift distributions or reproducible sample. Never convert to a 2027 target.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "mapping27",
+      "exam_year": 2027,
+      "value": null,
+      "source_ids": [
+        "P",
+        "A"
+      ],
+      "verification_status": "unavailable",
+      "confidence": "unknown",
+      "limitations": "No empirical 2027 results available at cutoff",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

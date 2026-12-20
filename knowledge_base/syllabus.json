@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "LRscope",
+      "exam_year": 2027,
+      "value": "Fast, accurate reasoning using words, figures or diagrams. The official description groups LR and AR.",
+      "source_ids": [
+        "P"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "LRmap",
+      "exam_year": 2027,
+      "value": {
+        "study_groups": [
+          "Arrangements and puzzles: rows, circles, floors, scheduling, grouping, matching, conditional selection",
+          "Relations: direction, blood relations, ranking, ordering",
+          "Symbol rules: coding, letter and number sequences, input-output, grids, odd item",
+          "Deduction: syllogisms, Venn sets, inequalities, statement and conclusion, assumptions, arguments, cause and effect, sufficiency"
+        ],
+        "formats_and_difficulty": "Place people under constraints, infer a code, trace a family tree or choose what must follow. Direct codes may be quick. Interlocking cases can consume several minutes."
+      },
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26",
+        "R"
+      ],
+      "verification_status": "study_extension",
+      "confidence": "medium",
+      "limitations": "Illustrative preparation taxonomy, including adjacent practice skills. No official item quotas.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "LRhistory",
+      "exam_year": null,
+      "value": "2022 coding featured. 2025 Apr 1 morning reported 24 grouping/conditional items and no critical reasoning. 2026 slot 2 reported 8 linear arrangement, 5 direction, 5 coding and 12 verbal reasoning items. Sets and singletons vary.",
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "ARscope",
+      "exam_year": 2027,
+      "value": "Visual and diagrammatic reasoning under the joint reasoning heading.",
+      "source_ids": [
+        "P"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "ARmap",
+      "exam_year": 2027,
+      "value": {
+        "study_groups": [
+          "Sequence: rotation, reflection, alternating changes, position, shading, additions",
+          "Analogy and classification: figure pairs, odd figure, matrices, missing figure",
+          "Spatial: mirror and water images, paper folds, embedded figures, counting triangles and squares"
+        ],
+        "formats_and_difficulty": "Choose a missing figure, reproduce a transformation or count composite shapes. Single-rule patterns can be easy. Multiple moving features and overlapping figures increase effort."
+      },
+      "source_ids": [
+        "H22",
+        "I26",
+        "R"
+      ],
+      "verification_status": "study_extension",
+      "confidence": "medium",
+      "limitations": "Illustrative preparation taxonomy, including adjacent practice skills. No official item quotas.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "ARhistory",
+      "exam_year": null,
+      "value": "Series and analogy recur in 2022 and 2026 reports. IMS 2026 slot 2 reported 12 analogies, 6 counting, 3 water image, 2 series, 1 folding, 1 other. The entire new section has only 10 items.",
+      "source_ids": [
+        "H22",
+        "I26"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "QAscope",
+      "exam_year": 2027,
+      "value": "Numerical speed and accuracy, arithmetic including proportions and percentages, quantitative reasoning, interpretation of charts, graphs and tables.",
+      "source_ids": [
+        "P"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "QAmap",
+      "exam_year": 2027,
+      "value": {
+        "study_groups": [
+          "Arithmetic: ratios, percentages, weighted averages, mixtures, profit, discounts, interest, work, pipes, speed, trains and boats",
+          "Numbers: factors, divisibility, remainders, HCF/LCM, powers, simplification, series",
+          "Algebra: equations, inequalities, progressions",
+          "Geometry: angles, triangles, circles, area, volume",
+          "Counting: permutations, combinations, probability, sets",
+          "Data: tables, pie, line and bar charts, caselets, comparisons, sufficiency"
+        ],
+        "formats_and_difficulty": "Compute a percentage change, solve for time, choose sufficient information or extract a ratio from a chart. Direct arithmetic is often quicker than multistep DI."
+      },
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26",
+        "R"
+      ],
+      "verification_status": "study_extension",
+      "confidence": "medium",
+      "limitations": "Illustrative preparation taxonomy, including adjacent practice skills. No official item quotas.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "QAhistory",
+      "exam_year": null,
+      "value": "Arithmetic recurs in 2022, 2025 and 2026. April 1 morning 2025 had roughly 10 DI items. IMS 2026 slot 2 reported 26 arithmetic, 5 numbers, 3 geometry, 3 modern maths, 2 algebra, 5 bar, 5 pie and 1 series.",
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "VARCscope",
+      "exam_year": 2027,
+      "value": "Passage understanding, grammar, vocabulary, sentence completion, synonyms, antonyms, contextual words, expressions and phrases.",
+      "source_ids": [
+        "P"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "VARCmap",
+      "exam_year": 2027,
+      "value": {
+        "study_groups": [
+          "Reading: detail, central idea, inference, tone, purpose, contextual meaning, summary",
+          "Vocabulary: synonyms, antonyms, idioms, usage, spelling, cloze and blanks",
+          "Grammar: agreement, tense, pronouns, modifiers, articles, prepositions, voice, reported speech, correction",
+          "Coherence: paragraph order, odd sentence, connectors, completion"
+        ],
+        "formats_and_difficulty": "Select the inference supported by a passage, improve a sentence or reorder a paragraph. Vocabulary may be quick when familiar. Close inference choices and long passages slow reading."
+      },
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26",
+        "R"
+      ],
+      "verification_status": "study_extension",
+      "confidence": "medium",
+      "limitations": "Illustrative preparation taxonomy, including adjacent practice skills. No official item quotas.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "VARChistory",
+      "exam_year": null,
+      "value": "2025 April 1 morning and 2026 slot 2 both report 20 RC items. IMS slot 2 prose and table disagree on passage count, so omit that count. Grammar and vocabulary also recur.",
+      "source_ids": [
+        "H22",
+        "H25",
+        "I26"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "pattern2025",
+      "exam_year": 2025,
+      "value": {
+        "questions": 200,
+        "marks": 200,
+        "minutes": 150,
+        "questions_and_max_marks": {
+          "LR": 75,
+          "AR": 25,
+          "QA": 50,
+          "VARC": 50
+        },
+        "correct": 1,
+        "wrong": 0,
+        "options": 5,
+        "language": "English",
+        "mode": "online MCQ"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "pattern2026",
+      "exam_year": 2026,
+      "value": {
+        "questions": 200,
+        "marks": 200,
+        "minutes": 150,
+        "questions_and_max_marks": {
+          "LR": 75,
+          "AR": 25,
+          "QA": 50,
+          "VARC": 50
+        },
+        "correct": 1,
+        "wrong": 0,
+        "options": 5,
+        "language": "English",
+        "mode": "online MCQ"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "pattern2027",
+      "exam_year": 2027,
+      "value": {
+        "questions": 150,
+        "marks": 150,
+        "minutes": 120,
+        "questions_and_max_marks": {
+          "LR": 60,
+          "AR": 10,
+          "QA": 40,
+          "VARC": 40
+        },
+        "correct": 1,
+        "wrong": 0,
+        "options": 5,
+        "language": "English",
+        "mode": "online MCQ"
+      },
+      "source_ids": [
+        "P",
+        "Q"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "attempt27",
+      "exam_year": 2027,
+      "value": {
+        "attempts": 2,
+        "first_required": true,
+        "second_optional": true,
+        "selection": "higher percentile",
+        "normalization_formula": null
+      },
+      "source_ids": [
+        "A",
+        "B"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Announcement, schedule tentative. Verify final brochure before locking rules.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "attempt26",
+      "exam_year": 2026,
+      "value": {
+        "attempts": 2,
+        "selection": "best percentile",
+        "session_percentile": "100 * count(raw <= x) / appeared_in_session",
+        "decimal_places": 7
+      },
+      "source_ids": [
+        "C",
+        "N"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Applies to stated cycle only",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "app.py": {
+    "mtime": 1797762494.5628843,
+    "seen": 1797764199.4932017,
+    "ast_hash": "76f8229cd2b9a59a8724be21c79ea51e",
+    "semantic_hash": "76f8229cd2b9a59a8724be21c79ea51e"
+  },
+  "knowledge_base/analysis_rules.json": {
+    "mtime": 1797761837.508271,
+    "seen": 1797764199.4941502,
+    "ast_hash": "9cb697ded35f9a5453dc6dc896666872",
+    "semantic_hash": "9cb697ded35f9a5453dc6dc896666872",
+    "ast_empty": true
+  },
+  "knowledge_base/difficulty_benchmarks.json": {
+    "mtime": 1797761837.5247726,
+    "seen": 1797764199.4941587,
+    "ast_hash": "578a4f2fa87300f2bd2f931b976d34ad",
+    "semantic_hash": "578a4f2fa87300f2bd2f931b976d34ad",
+    "ast_empty": true
+  },
+  "knowledge_base/exam_pattern.json": {
+    "mtime": 1797761837.5493279,
+    "seen": 1797764199.494163,
+    "ast_hash": "a0a1a421c65d15a49a613a0eb832ca2f",
+    "semantic_hash": "a0a1a421c65d15a49a613a0eb832ca2f",
+    "ast_empty": true
+  },
+  "knowledge_base/historical_exam_analysis.json": {
+    "mtime": 1797761837.5700083,
+    "seen": 1797764199.4941669,
+    "ast_hash": "c5b1e4cf75b6e764cad5228d0d0f97ef",
+    "semantic_hash": "c5b1e4cf75b6e764cad5228d0d0f97ef",
+    "ast_empty": true
+  },
+  "knowledge_base/institute_information.json": {
+    "mtime": 1797761837.5908232,
+    "seen": 1797764199.4941697,
+    "ast_hash": "9ba8d45fe22d754a468c526cfee420a5",
+    "semantic_hash": "9ba8d45fe22d754a468c526cfee420a5",
+    "ast_empty": true
+  },
+  "knowledge_base/preparation_strategies.json": {
+    "mtime": 1797761837.610836,
+    "seen": 1797764199.4941742,
+    "ast_hash": "319b3b408253161c1fe86d4bdce0d8fb",
+    "semantic_hash": "319b3b408253161c1fe86d4bdce0d8fb",
+    "ast_empty": true
+  },
+  "knowledge_base/score_percentile_data.json": {
+    "mtime": 1797761837.6305375,
+    "seen": 1797764199.4941766,
+    "ast_hash": "293dd44c1d43f1221835f77afef8034c",
+    "semantic_hash": "293dd44c1d43f1221835f77afef8034c",
+    "ast_empty": true
+  },
+  "knowledge_base/sources.json": {
+    "mtime": 1797761837.6471484,
+    "seen": 1797764199.4941792,
+    "ast_hash": "a57e3c5fb94daaaf4cd5f66eb0b9819d",
+    "semantic_hash": "a57e3c5fb94daaaf4cd5f66eb0b9819d",
+    "ast_empty": true
+  },
+  "knowledge_base/syllabus.json": {
+    "mtime": 1797761837.6800857,
+    "seen": 1797764199.4941819,
+    "ast_hash": "360f8a6fd4d43180915fef63bb248ac7",
+    "semantic_hash": "360f8a6fd4d43180915fef63bb248ac7",
+    "ast_empty": true
+  },
+  "static/css/style.css": {
+    "mtime": 1797762619.713707,
+    "seen": 1797764199.4941845,
+    "ast_hash": "d92bde52edc50110f79e16ba6ad82ef9",
+    "semantic_hash": "d92bde52edc50110f79e16ba6ad82ef9",
+    "ast_empty": true
+  },
+  "tests/test_routes.py": {
+    "mtime": 1797762417.6813588,
+    "seen": 1797764199.494188,
+    "ast_hash": "ae425f44a06a60f20d882a3ede8c178b",
+    "semantic_hash": "ae425f44a06a60f20d882a3ede8c178b"
+  }
+}

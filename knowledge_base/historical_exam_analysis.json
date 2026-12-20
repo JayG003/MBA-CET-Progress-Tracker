@@ -1,0 +1,614 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "2022_questions",
+      "exam_year": 2022,
+      "value": {
+        "metric": "questions",
+        "number": 200,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "H22"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2022_minutes",
+      "exam_year": 2022,
+      "value": {
+        "metric": "minutes",
+        "number": 150,
+        "unit": "minutes"
+      },
+      "source_ids": [
+        "H22"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2022_registered",
+      "exam_year": 2022,
+      "value": {
+        "metric": "registered",
+        "number": 137635,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2022"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2022_appeared",
+      "exam_year": 2022,
+      "value": {
+        "metric": "appeared",
+        "number": 103740,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2022"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_questions",
+      "exam_year": 2023,
+      "value": {
+        "metric": "questions",
+        "number": 200,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_minutes",
+      "exam_year": 2023,
+      "value": {
+        "metric": "minutes",
+        "number": 150,
+        "unit": "minutes"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_LR",
+      "exam_year": 2023,
+      "value": {
+        "metric": "LR",
+        "number": 75,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_AR",
+      "exam_year": 2023,
+      "value": {
+        "metric": "AR",
+        "number": 25,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_QA",
+      "exam_year": 2023,
+      "value": {
+        "metric": "QA",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_VARC",
+      "exam_year": 2023,
+      "value": {
+        "metric": "VARC",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_registered",
+      "exam_year": 2023,
+      "value": {
+        "metric": "registered",
+        "number": 130927,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2023"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2023_appeared",
+      "exam_year": 2023,
+      "value": {
+        "metric": "appeared",
+        "number": 112209,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2023"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_questions",
+      "exam_year": 2024,
+      "value": {
+        "metric": "questions",
+        "number": 200,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_minutes",
+      "exam_year": 2024,
+      "value": {
+        "metric": "minutes",
+        "number": 150,
+        "unit": "minutes"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_LR",
+      "exam_year": 2024,
+      "value": {
+        "metric": "LR",
+        "number": 75,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_AR",
+      "exam_year": 2024,
+      "value": {
+        "metric": "AR",
+        "number": 25,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_QA",
+      "exam_year": 2024,
+      "value": {
+        "metric": "QA",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_VARC",
+      "exam_year": 2024,
+      "value": {
+        "metric": "VARC",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_registered",
+      "exam_year": 2024,
+      "value": {
+        "metric": "registered",
+        "number": 152911,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2024"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2024_appeared",
+      "exam_year": 2024,
+      "value": {
+        "metric": "appeared",
+        "number": 138683,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2024"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_questions",
+      "exam_year": 2025,
+      "value": {
+        "metric": "questions",
+        "number": 200,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_minutes",
+      "exam_year": 2025,
+      "value": {
+        "metric": "minutes",
+        "number": 150,
+        "unit": "minutes"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_LR",
+      "exam_year": 2025,
+      "value": {
+        "metric": "LR",
+        "number": 75,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_AR",
+      "exam_year": 2025,
+      "value": {
+        "metric": "AR",
+        "number": 25,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_QA",
+      "exam_year": 2025,
+      "value": {
+        "metric": "QA",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_VARC",
+      "exam_year": 2025,
+      "value": {
+        "metric": "VARC",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "O25"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_registered",
+      "exam_year": 2025,
+      "value": {
+        "metric": "registered",
+        "number": 157281,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2025"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2025_appeared",
+      "exam_year": 2025,
+      "value": {
+        "metric": "appeared",
+        "number": 129131,
+        "unit": "candidates"
+      },
+      "source_ids": [
+        "S2025"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "AY beginning in exam year",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_questions",
+      "exam_year": 2026,
+      "value": {
+        "metric": "questions",
+        "number": 200,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_minutes",
+      "exam_year": 2026,
+      "value": {
+        "metric": "minutes",
+        "number": 150,
+        "unit": "minutes"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_LR",
+      "exam_year": 2026,
+      "value": {
+        "metric": "LR",
+        "number": 75,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_AR",
+      "exam_year": 2026,
+      "value": {
+        "metric": "AR",
+        "number": 25,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_QA",
+      "exam_year": 2026,
+      "value": {
+        "metric": "QA",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "2026_VARC",
+      "exam_year": 2026,
+      "value": {
+        "metric": "VARC",
+        "number": 50,
+        "unit": "questions"
+      },
+      "source_ids": [
+        "C"
+      ],
+      "verification_status": "official",
+      "confidence": "high",
+      "limitations": "Reference pattern, actual classification may vary by shift",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "review2022",
+      "exam_year": 2022,
+      "value": "Generally easy to moderate. Aug 25 perceived easier than Aug 23–24. Recall counts vary, so no fixed section split inferred. AR included series, analogies and odd figures. Arithmetic and coding featured.",
+      "source_ids": [
+        "H22"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "review2023",
+      "exam_year": 2023,
+      "value": "Day 1 morning moderate, afternoon easier overall but AR more difficult. Day 2 morning lengthy with tough AR and verbal, afternoon easier. CollegeDekho good attempts in that order 175, 140+, 130+, 190+. TIME gives 140–145 in one review. Definitions differ.",
+      "source_ids": [
+        "H23",
+        "T23"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "review2024",
+      "exam_year": 2024,
+      "value": "Slot 1 described as accessible but time-consuming, QA largely easy with two DI sets, AR trickier. March 9 afternoon LR mostly easy to moderate. TIME suggests 130–140 attempts in one review. Do not assign that range to all shifts.",
+      "source_ids": [
+        "H24",
+        "T24"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "review2025",
+      "exam_year": 2025,
+      "value": "April 1 morning moderate and long. Grouping and conditional logic prominent, QA arithmetic heavy. TIME describes moderate verbal work and suggests 130–140 overall in a reviewed paper, 145–150 for higher aspirations. No comparable all-shift average.",
+      "source_ids": [
+        "H25",
+        "T25"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "review2026",
+      "exam_year": 2026,
+      "value": "First sitting slot 1 moderate overall, LR and verbal moderate, AR easy, QA easy to moderate. IMS suggests 150–160 good attempts while recommending answering all. Slot 2 QA easy, LR and verbal moderate, AR easy to moderate. No inference about the second attempt.",
+      "source_ids": [
+        "H26",
+        "I26"
+      ],
+      "verification_status": "reported",
+      "confidence": "medium",
+      "limitations": "Selected student or coaching reports, no representative shift sample. Attempts are opinions, not marks.",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}

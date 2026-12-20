@@ -1,0 +1,53 @@
+{
+  "communities": {
+    "0": [
+      "app",
+      "flask",
+      "tests_test_routes",
+      "unittest",
+      "waitress"
+    ],
+    "1": [
+      "tests_test_routes_testroutes",
+      "tests_test_routes_testroutes_test_app_creation",
+      "tests_test_routes_testroutes_test_home_page",
+      "tests_test_routes_testroutes_test_static_css",
+      "tests_test_routes_testroutes_test_unknown_route"
+    ],
+    "2": [
+      "app_create_app",
+      "app_create_app_dashboard",
+      "tests_test_routes_testroutes_setup"
+    ]
+  },
+  "cohesion": {
+    "0": 0.5,
+    "1": 0.4,
+    "2": 0.6666666666666666
+  },
+  "gods": [
+    {
+      "id": "tests_test_routes_testroutes",
+      "label": "TestRoutes",
+      "degree": 6
+    },
+    {
+      "id": "app_create_app",
+      "label": "create_app()",
+      "degree": 4
+    }
+  ],
+  "surprises": [],
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `TestRoutes` connect `TestRoutes` to `test_routes.py`, `create_app`?",
+      "why": "High betweenness centrality (0.596) - this node is a cross-community bridge."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `create_app()` connect `create_app` to `test_routes.py`?",
+      "why": "High betweenness centrality (0.222) - this node is a cross-community bridge."
+    }
+  ]
+}

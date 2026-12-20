@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "cutoff": "2026-12-20",
+  "records": [
+    {
+      "id": "LRpractice",
+      "exam_year": 2027,
+      "value": {
+        "pitfall": "Treating a possible arrangement as compulsory, reversing an implication or changing left/right perspective.",
+        "practice": "Write fixed facts first. Branch only on unresolved alternatives. For a must-be-true question, try to construct one counterexample. Re-solve without notes later."
+      },
+      "source_ids": [
+        "R",
+        "L"
+      ],
+      "verification_status": "recommendation",
+      "confidence": "medium",
+      "limitations": "General learning evidence applied here. No CET-specific effect estimate.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "ARpractice",
+      "exam_year": 2027,
+      "value": {
+        "pitfall": "Confusing reflection with rotation, checking only one transition or missing larger composite shapes.",
+        "practice": "Track orientation, count and fill separately. Test a rule against every transition. Count shapes by size, then redo missed forms from memory."
+      },
+      "source_ids": [
+        "R",
+        "L"
+      ],
+      "verification_status": "recommendation",
+      "confidence": "medium",
+      "limitations": "General learning evidence applied here. No CET-specific effect estimate.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "QApractice",
+      "exam_year": 2027,
+      "value": {
+        "pitfall": "Using the final value as the percentage base, mixing units, rounding early or solving beyond what sufficiency asks.",
+        "practice": "Write units and denominator first. Estimate before calculating, then check against an exact solution. Alternate worked examples with independent mixed sets."
+      },
+      "source_ids": [
+        "R",
+        "L"
+      ],
+      "verification_status": "recommendation",
+      "confidence": "medium",
+      "limitations": "General learning evidence applied here. No CET-specific effect estimate.",
+      "last_verified": "2026-12-20"
+    },
+    {
+      "id": "VARCpractice",
+      "exam_year": 2027,
+      "value": {
+        "pitfall": "Choosing a plausible outside fact, overlooking a qualifier or selecting a synonym that fails in context.",
+        "practice": "Point to a supporting sentence before committing. Explain why the nearest distractor fails. Retrieve vocabulary in new sentences on subsequent days."
+      },
+      "source_ids": [
+        "R",
+        "L"
+      ],
+      "verification_status": "recommendation",
+      "confidence": "medium",
+      "limitations": "General learning evidence applied here. No CET-specific effect estimate.",
+      "last_verified": "2026-12-20"
+    }
+  ]
+}
