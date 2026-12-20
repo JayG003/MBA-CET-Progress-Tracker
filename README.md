@@ -111,15 +111,15 @@ Run the complete test suite:
 py -m unittest discover -s tests -v
 ```
 
-| Test category        | Passed |
-| -------------------- | ------ |
-| Flask routes         | 4      |
-| Database foundation  | 6      |
-| Institute management | 8      |
-| Mock CRUD            | 17     |
-| Goal management      | 10     |
-| Database integrity   | 8      |
-| **Total**            | **53** |
+| Test category                 | Passed |
+| ----------------------------- | ------ |
+| Flask routes                  |   04   |
+| Database                      |   49   |
+| General knowledge validation  |   12   |
+| Active examination pattern    |   08   |
+| Analysis rules and safeguards |   12   |
+| Startup integration           |   08   |
+|           **Total**           | **93** |
 
 All database tests use isolated temporary databases.
 
@@ -165,6 +165,38 @@ The research knowledge base is not yet loaded by the application. Integration is
 
 Historical examination data is reference-only. The application will support the approved 2027 examination pattern.
 
+## Knowledge base implementation
+
+The application uses a local, read-only research knowledge base
+consisting of nine JSON datasets and 128 research records.
+
+### Implemented knowledge features
+
+- UTF-8 JSON loading.
+- Schema version and research cutoff validation.
+- Required record metadata validation.
+- Duplicate record ID detection.
+- Source reference validation.
+- Immutable knowledge snapshots.
+- Strict 2027 examination pattern validation.
+- Approved analytical configuration validation.
+- Disabled difficulty bonuses and automatic equating.
+- Disabled unsupported percentile predictions.
+- Section-specific preparation strategies.
+- Flask and SQLite startup integration.
+- Safe startup failure handling.
+
+### Application startup
+
+The application validates the knowledge base before initializing
+the SQLite database.
+
+Invalid research configurations prevent application startup.
+Existing databases are preserved when validation fails.
+
+The application stores the validated knowledge snapshot in
+Flask extensions and the database path in Flask configuration.
+
 ## 9. Architecture visualization
 
 Open `graphify-out/graph.html` in a browser.
@@ -195,6 +227,16 @@ Keep the visualization's vendor directory alongside graph.html.
 9. Data protection and settings.
 10. Windows launcher and packaging.
 11. Final acceptance and delivery.
+
+### Development status
+
+- Stage 1: Project initialization — Complete
+- Stage 2: Database foundation — Complete
+- Stage 3: Knowledge base — Implementation and tests complete
+- Stage 4: Mathematical analysis engine — Pending
+
+The current browser interface is a temporary startup page.
+The production interface will be implemented in Stages 5–8.
 
 ## 11. Development principles
 
