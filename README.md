@@ -39,6 +39,47 @@ The application operates locally without requiring cloud hosting, external APIs 
 - Preserved research knowledge base.
 - Graphify dependency visualization.
 
+## Analysis engine
+
+The application includes a deterministic, research-informed
+analytics engine implemented in `analytics.py`.
+
+### Implemented analytics
+
+- Validated, chronologically ordered mock preparation.
+- Equal-weight combined analysis across all institutes
+  and difficulty levels.
+- Overall, recent and historical score statistics.
+- Section-wise performance and goal attainment.
+- Overall improvement requirements and combined section deficits.
+- Goal hit counts and rates.
+- Moving averages and sample standard deviation.
+- Non-overlapping five-mock period comparisons.
+- Difficulty distributions and descriptive summaries.
+- Difficulty-matched comparisons using pooled shared weights.
+- Institute-wise descriptive summaries.
+- Rule-based insights using the local research knowledge base.
+
+### Analytical safeguards
+
+- Primary metrics always use original recorded marks.
+- Recent analysis uses the latest five eligible mocks.
+- Small-sample results are identified as provisional.
+- Matched comparisons require two blocks of twelve mocks,
+  at least two shared difficulty categories, at least three
+  observations per shared category in each block, and at
+  least 75% coverage in both blocks.
+- Exact rational arithmetic is used internally for matched
+  calculations to prevent false changes caused by
+  floating-point precision.
+- Institute averages are descriptive and do not rank
+  institute quality.
+- Missing data is distinguished from zero marks.
+- Original mock records and goal versions remain unchanged.
+- No score bonuses, percentile predictions, readiness scores,
+  or unsupported topic-level diagnoses are generated.
+- No external AI services or internet connectivity are required.
+
 ## Database Implementation
 
 The application uses Python's built-in `sqlite3` module with SQLite schema version 1.
@@ -111,17 +152,16 @@ Run the complete test suite:
 py -m unittest discover -s tests -v
 ```
 
-| Test category                 | Passed |
-| ----------------------------- | ------ |
-| Flask routes                  |   04   |
-| Database                      |   49   |
-| General knowledge validation  |   12   |
-| Active examination pattern    |   08   |
-| Analysis rules and safeguards |   12   |
-| Startup integration           |   08   |
-|           **Total**           | **93** |
+| Test category | Passed |
+|---|---:|
+| Database | 49 |
+| Knowledge base | 32 |
+| Flask routes | 12 |
+| Analytics | 119 |
+| Total | 212 |
 
-All database tests use isolated temporary databases.
+The analytics tests use synthetic fixtures based on the
+supplied research. Database tests use isolated temporary databases.
 
 ## 7. Project structure
 
@@ -233,10 +273,11 @@ Keep the visualization's vendor directory alongside graph.html.
 - Stage 1: Project initialization — Complete
 - Stage 2: Database foundation — Complete
 - Stage 3: Knowledge base — Implementation and tests complete
-- Stage 4: Mathematical analysis engine — Pending
+- Stage 4 — Analysis Engine: implemented and tested.
 
-The current browser interface is a temporary startup page.
-The production interface will be implemented in Stages 5–8.
+The analytics engine is currently independent of the frontend.
+Dashboard presentation, forms, chart integration, filtering and
+theme support will be completed in subsequent development stages.
 
 ## 11. Development principles
 
