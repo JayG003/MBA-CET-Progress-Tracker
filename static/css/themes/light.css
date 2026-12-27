@@ -1,0 +1,69 @@
+/* Default palette adapted from DefaultTheme.java. */
+:root {
+    color-scheme: light;
+
+    --accent: #2E7D32;
+    --accent-hover: #4CAF50;
+    --accent-pressed: #1B5E20;
+    --accent-text: var(--accent);
+
+    --background: #F2F2F2;
+    --panel-background: #FFFFFF;
+    --card-background: #FFFFFF;
+    --sidebar: #212121;
+    --border: #DCDCDC;
+    --table-grid: #EBEBEB;
+    --table-outer-border-size: 3px;
+
+    --text-primary: #282828;
+    --text-secondary: #646464;
+    --text-light: #FFFFFF;
+    --timestamp-text: #3C3C3C;
+
+    --button-primary-text: #FFFFFF;
+    --button-primary-hover-text: #212121;
+    --button-primary-pressed-text: #FFFFFF;
+
+    --button-secondary: var(--accent);
+    --button-secondary-hover: var(--accent-hover);
+    --button-secondary-pressed: var(--accent-pressed);
+    --button-secondary-text: var(--button-primary-text);
+    --button-secondary-hover-text: var(--button-primary-hover-text);
+    --button-secondary-pressed-text: var(--button-primary-pressed-text);
+
+    --input-border: #787878;
+    --input-success-background: #E8F5E9;
+    --input-error-background: #FFEBEE;
+
+    --table-header-text: #FFFFFF;
+    --table-selection: #DCF0DC;
+
+    --status-success: #2E7D32;
+    --status-warning: #E65100;
+    --status-error: #B71C1C;
+    --status-info: #0277BD;
+
+    --status-success-background: #E8F5E9;
+    --status-warning-background: #FFF3E0;
+    --status-error-background: #FFCDD2;
+    --status-info-background: #E1F5FE;
+
+    --status-success-text: var(--status-success);
+    --status-warning-text: #BF360C;
+    --status-error-text: var(--status-error);
+    --status-info-text: #01579B;
+
+    --summary-border: #C8E6C9;
+    --disabled-background: #F5F5F5;
+    --warning-light: #FFFF00;
+
+    --focus-ring: var(--accent);
+    --focus-on-sidebar: #FFFFFF;
+
+    --chart-raw: var(--accent);
+    --chart-moving-average: #0277BD;
+    --chart-target: #BF360C;
+    --chart-easy: #2E7D32;
+    --chart-medium: #B45309;
+    --chart-hard: #B71C1C;
+}

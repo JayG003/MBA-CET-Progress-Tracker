@@ -254,7 +254,77 @@ Python dependency coverage is available, while frontend, research and individual
 
 Keep the visualization's vendor directory alongside graph.html.
 
-## 10. Development roadmap
+## 10. User interface and theme system
+
+The application provides a responsive, offline user interface
+using Flask, Jinja2, HTML, CSS and vanilla JavaScript.
+
+### Implemented features
+
+- Six application navigation pages.
+- Persistent left sidebar.
+- Compact sidebar for narrow windows.
+- Active page highlighting.
+- Keyboard navigation and focus restoration.
+- Global theme selection from every application page.
+- Immediate theme switching.
+- Persistent theme preferences.
+- Centralized CSS theme variables.
+- Responsive layout.
+
+### Available themes
+
+- Default (Light)
+- Dark
+- High Contrast Light
+- High Contrast Dark
+
+Theme definitions are maintained independently inside
+`static/css/themes/`.
+
+The theme manager validates and persists the selected theme
+using the local settings.json file.
+
+## Chart rendering infrastructure
+
+The application includes a locally bundled Chart.js 4.6.3
+distribution with its required MIT license notices.
+
+### Implemented features
+
+- Shared theme-aware chart rendering helper.
+- Numerical line and bar charts.
+- Theme-aware axes, legends, grid lines and tooltips.
+- Responsive chart sizing.
+- Safe chart replacement.
+- Empty dataset handling.
+- Preservation of original analytical values.
+- SHA-256 verification of bundled vendor assets.
+
+All mathematical calculations remain the responsibility
+of analytics.py. JavaScript is used only for visualization.
+
+The chart preview uses synthetic data and is independent
+of the application database.
+
+### Browser test fixture
+
+Open the following file directly in a browser:
+
+    tests/fixtures/chart_preview.html
+
+Both chart types have been manually verified across
+all four themes.
+
+All 72 browser fixture checks passed.
+
+Responsive sizing, keyboard controls, theme switching,
+offline operation and browser console checks also passed.
+
+Production dashboard and analytics charts will be
+implemented in their respective development stages.
+
+## 11. Development roadmap
 
 1. Project initialization.
 2. Database foundation.
@@ -273,13 +343,14 @@ Keep the visualization's vendor directory alongside graph.html.
 - Stage 1: Project initialization — Complete
 - Stage 2: Database foundation — Complete
 - Stage 3: Knowledge base — Implementation and tests complete
-- Stage 4 — Analysis Engine: implemented and tested.
+- Stage 4: Analysis Engine: implemented and tested.
+- Stage 5: Establishes the reusable application interface, theme system, navigation and chart rendering infrastructure.
 
 The analytics engine is currently independent of the frontend.
 Dashboard presentation, forms, chart integration, filtering and
 theme support will be completed in subsequent development stages.
 
-## 11. Development principles
+## 12. Development principles
 
 - Minimum necessary complexity.
 - Test-driven development.
@@ -292,7 +363,7 @@ theme support will be completed in subsequent development stages.
 
 Plan.md is the authoritative project specification.
 
-## 12. Current limitations
+## 13. Current limitations
 
 - Production Flask database integration awaits the validated knowledge loader in Stage 3.
 - Full mock management forms and goal management pages are pending.

@@ -1,24 +1,38 @@
 {% extends "base.html" %}
 
-{% block title %}
-Dashboard - MBA CET Mock Test Tracker
-{% endblock %}
-
 {% block content %}
 
-    <section class="startup-card">
+    <section class="panel" aria-labelledby="overview-title">
 
-        <h1>MBA CET Mock Test Tracker</h1>
+        <h2 id="overview-title">Performance overview</h2>
 
-        <p class="version">
-            Version {{ version }}
+        <p class="muted">
+            Dashboard statistics will be available after analytics integration.
         </p>
 
-        <p class="status">
-            Application is running successfully.
-        </p>
+        <dl class="metric-grid">
 
-        <p>Stage 1 - Project Initialization</p>
+            <div class="stat-card">
+                <dt>Mock tests</dt>
+                <dd>—</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Best score</dt>
+                <dd>—</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Recent average</dt>
+                <dd>—</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Target score</dt>
+                <dd>—</dd>
+            </div>
+
+        </dl>
 
     </section>
 

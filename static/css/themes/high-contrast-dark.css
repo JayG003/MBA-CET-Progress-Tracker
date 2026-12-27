@@ -1,0 +1,69 @@
+/* High-contrast dark palette. */
+:root {
+    color-scheme: dark;
+
+    --accent: #FACC15;
+    --accent-hover: #FFE066;
+    --accent-pressed: #EAB308;
+    --accent-text: var(--accent);
+
+    --background: #000000;
+    --panel-background: #000000;
+    --card-background: #000000;
+    --sidebar: #000000;
+    --border: #FFFFFF;
+    --table-grid: #A0A0A0;
+    --table-outer-border-size: 3px;
+
+    --text-primary: #FFFFFF;
+    --text-secondary: #FFFFFF;
+    --text-light: #FFFFFF;
+    --timestamp-text: #FFFFFF;
+
+    --button-primary-text: #000000;
+    --button-primary-hover-text: #000000;
+    --button-primary-pressed-text: #000000;
+
+    --button-secondary: var(--accent);
+    --button-secondary-hover: var(--accent-hover);
+    --button-secondary-pressed: var(--accent-pressed);
+    --button-secondary-text: var(--button-primary-text);
+    --button-secondary-hover-text: var(--button-primary-hover-text);
+    --button-secondary-pressed-text: var(--button-primary-pressed-text);
+
+    --input-border: #FFFFFF;
+    --input-success-background: #0D2B11;
+    --input-error-background: #330B0B;
+
+    --table-header-text: #000000;
+    --table-selection: #333333;
+
+    --status-success: #70FF70;
+    --status-warning: #FACC15;
+    --status-error: #FF9C9C;
+    --status-info: #00E5FF;
+
+    --status-success-background: #0D2B11;
+    --status-warning-background: #332B00;
+    --status-error-background: #330B0B;
+    --status-info-background: #002B33;
+
+    --status-success-text: var(--status-success);
+    --status-warning-text: var(--status-warning);
+    --status-error-text: var(--status-error);
+    --status-info-text: var(--status-info);
+
+    --summary-border: #70FF70;
+    --disabled-background: #202020;
+    --warning-light: #FACC15;
+
+    --focus-ring: var(--accent);
+    --focus-on-sidebar: var(--accent);
+
+    --chart-raw: var(--accent);
+    --chart-moving-average: #00E5FF;
+    --chart-target: #FFFFFF;
+    --chart-easy: #70FF70;
+    --chart-medium: #FACC15;
+    --chart-hard: #FF9C9C;
+}

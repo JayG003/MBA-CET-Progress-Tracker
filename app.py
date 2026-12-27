@@ -1,8 +1,15 @@
 import sqlite3
 import sys
-from pathlib import Path
+import secrets
 
-from flask import Flask, render_template
+from pathlib import Path
+from flask import (
+    Flask,
+    redirect,
+    render_template,
+    request,
+    url_for
+)
 from waitress import serve
 
 from database import init_db
@@ -11,12 +18,21 @@ from knowledge import (
     get_active_pattern,
     load_knowledge
 )
-
+from theme_manager import ThemeManager
 
 APP_VERSION = "0.1.0"
 
+NAVIGATION = (
+    ("dashboard", "Dashboard"),
+    ("add_mock", "Add Mock"),
+    ("mock_history", "Mock History"),
+    ("analytics_page", "Analytics"),
+    ("goals_page", "Goals"),
+    ("settings_page", "Settings")
+)
 
-def create_app(*, db_path=None, knowledge_dir=None):
+
+def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
     project_root = Path(__file__).resolve().parent
 
     if db_path is None:
@@ -37,6 +53,10 @@ def create_app(*, db_path=None, knowledge_dir=None):
         pattern["value"]["questions_and_max_marks"]
     )
 
+    theme_manager = ThemeManager(
+        settings_path=settings_path
+    )
+
     db_path.parent.mkdir(
         parents=True,
         exist_ok=True
@@ -52,12 +72,132 @@ def create_app(*, db_path=None, knowledge_dir=None):
 
     app.config["DATABASE_PATH"] = db_path
     app.extensions["knowledge"] = knowledge
+    app.extensions["theme_manager"] = theme_manager
+    csrf_token = secrets.token_urlsafe(32)
+
+    @app.context_processor
+    def shared_layout():
+        return {
+            "navigation": NAVIGATION,
+            "active_theme": theme_manager.get_active_theme(),
+            "themes": theme_manager.list_themes(),
+            "csrf_token": csrf_token,
+            "version": APP_VERSION
+        }
 
     @app.get("/")
     def dashboard():
         return render_template(
             "dashboard.html",
-            version=APP_VERSION
+            page_title="Dashboard"
+        )
+
+    @app.get("/mocks/add")
+    def add_mock():
+        return render_template(
+            "placeholder.html",
+            page_title="Add Mock",
+            placeholder_message="Mock test entry is not implemented yet."
+        )
+
+    @app.get("/mocks")
+    def mock_history():
+        return render_template(
+            "placeholder.html",
+            page_title="Mock History",
+            placeholder_message="Mock test history is not implemented yet."
+        )
+
+    @app.get("/analytics")
+    def analytics_page():
+        return render_template(
+            "placeholder.html",
+            page_title="Analytics",
+            placeholder_message="Analytics display is not implemented yet."
+        )
+
+    @app.get("/goals")
+    def goals_page():
+        return render_template(
+            "placeholder.html",
+            page_title="Goals",
+            placeholder_message="Goal management is not implemented yet."
+        )
+
+    def render_settings(error=None, status=200):
+        return render_template(
+            "settings.html",
+            page_title="Settings",
+            error=error
+        ), status
+
+    @app.route("/settings", methods=["GET", "POST"])
+    def settings_page():
+
+        if request.method == "GET":
+            return render_settings()
+
+        tokens = request.form.getlist("csrf_token")
+
+        if (
+            len(tokens) != 1
+            or not secrets.compare_digest(
+                tokens[0].encode("utf-8"),
+                csrf_token.encode("ascii")
+            )
+        ):
+            return render_settings(
+                error="Invalid form token. Reload Settings and try again.",
+                status=403
+            )
+
+        selected = request.form.getlist("theme")
+
+        if len(selected) != 1:
+            return render_settings(
+                error="Invalid theme selection.",
+                status=400
+            )
+
+        destinations = request.form.getlist("return_to")
+
+        if not destinations:
+            destination = "settings_page"
+
+        elif (
+            len(destinations) != 1
+            or destinations[0] not in dict(NAVIGATION)
+        ):
+            return render_settings(
+                error="Invalid return destination.",
+                status=400
+            )
+
+        else:
+            destination = destinations[0]
+
+        try:
+            theme_manager.set_theme(selected[0])
+
+        except ValueError:
+            return render_settings(
+                error="Invalid theme selection.",
+                status=400
+            )
+
+        except OSError:
+            app.logger.exception(
+                "Unable to save theme preference."
+            )
+
+            return render_settings(
+                error="Unable to save theme.",
+                status=500
+            )
+
+        return redirect(
+            url_for(destination),
+            code=303
         )
 
     return app
@@ -77,7 +217,7 @@ if __name__ == "__main__":
 
     except (sqlite3.Error, OSError, ValueError, RuntimeError) as error:
         print(
-            f"Database startup failed: {error}",
+            f"Application startup failed: {error}",
             file=sys.stderr
         )
 

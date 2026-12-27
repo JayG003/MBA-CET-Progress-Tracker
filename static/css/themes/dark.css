@@ -1,0 +1,69 @@
+/* Dark palette adapted from DarkTheme.java. */
+:root {
+    color-scheme: dark;
+
+    --accent: #4CAF50;
+    --accent-hover: #66BB6A;
+    --accent-pressed: #2E7D32;
+    --accent-text: #66BB6A;
+
+    --background: #1E1E1E;
+    --panel-background: #2D2D2D;
+    --card-background: #373737;
+    --sidebar: #141414;
+    --border: #5A5A5A;
+    --table-grid: #464646;
+    --table-outer-border-size: 0px;
+
+    --text-primary: #EBEBEB;
+    --text-secondary: #B4B4B4;
+    --text-light: #FFFFFF;
+    --timestamp-text: #B4B4B4;
+
+    --button-primary-text: #212121;
+    --button-primary-hover-text: #212121;
+    --button-primary-pressed-text: #FFFFFF;
+
+    --button-secondary: #2E6932;
+    --button-secondary-hover: #4C9B50;
+    --button-secondary-pressed: #1B4A20;
+    --button-secondary-text: #EBEBEB;
+    --button-secondary-hover-text: #212121;
+    --button-secondary-pressed-text: #EBEBEB;
+
+    --input-border: #8C8C8C;
+    --input-success-background: #2D462D;
+    --input-error-background: #502828;
+
+    --table-header-text: #212121;
+    --table-selection: #466446;
+
+    --status-success: #66BB6A;
+    --status-warning: #FFA726;
+    --status-error: #EF5350;
+    --status-info: #4FC3F7;
+
+    --status-success-background: #2D462D;
+    --status-warning-background: #503C19;
+    --status-error-background: #502828;
+    --status-info-background: #163D4E;
+
+    --status-success-text: #81C784;
+    --status-warning-text: var(--status-warning);
+    --status-error-text: #FF8A80;
+    --status-info-text: var(--status-info);
+
+    --summary-border: #66BB6A;
+    --disabled-background: #414141;
+    --warning-light: #FFC107;
+
+    --focus-ring: #66BB6A;
+    --focus-on-sidebar: #66BB6A;
+
+    --chart-raw: #66BB6A;
+    --chart-moving-average: #4FC3F7;
+    --chart-target: #FFB74D;
+    --chart-easy: #81C784;
+    --chart-medium: #FFA726;
+    --chart-hard: #FF8A80;
+}

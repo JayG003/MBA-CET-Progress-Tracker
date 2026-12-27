@@ -1,0 +1,4 @@
+# Preserve verified third-party asset bytes.
+static/vendor/chart.umd.min.js -text
+static/vendor/Chart.js-LICENSE.txt -text
+static/vendor/kurkle-color-LICENSE.txt -text

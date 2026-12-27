@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+    <section class="panel" aria-labelledby="appearance-title">
+
+        <h2 id="appearance-title">Appearance</h2>
+
+        {% if error %}
+
+            <div class="form-error" role="alert">
+                {{ error }}
+            </div>
+
+        {% endif %}
+
+        <p class="muted">
+            Your theme preference is saved on this computer
+            and restored when you restart the application.
+        </p>
+
+    </section>
+
+{% endblock %}

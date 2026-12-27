@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>CET Tracker Chart Test</title>
+
+    <link rel="stylesheet"
+          href="../../static/css/themes.css">
+
+    <link id="preview-theme"
+          rel="stylesheet"
+          href="../../static/css/themes/light.css">
+
+    <link rel="stylesheet"
+          href="../../static/css/style.css">
+
+    <style>
+
+        .preview-chart {
+            position: relative;
+            height: 320px;
+            margin-block: 1rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 0.5rem;
+            text-align: start;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .pass {
+            color: var(--status-success);
+        }
+
+        .fail {
+            color: var(--status-error);
+        }
+
+    </style>
+
+</head>
+<body>
+
+    <main class="main-content">
+
+        <header class="page-header">
+
+            <h1>Chart rendering test</h1>
+
+            <div class="theme-form">
+                <label for="preview-chart-type">Chart type</label>
+                <select id="preview-chart-type">
+                    <option value="line">Line</option>
+                    <option value="bar">Bar</option>
+                </select>
+
+                <label for="preview-theme-select">Preview theme</label>
+
+                <select id="preview-theme-select">
+
+                    <option value="light">
+                        Default (Light)
+                    </option>
+
+                    <option value="dark">
+                        Dark
+                    </option>
+
+                    <option value="high-contrast-light">
+                        High Contrast Light
+                    </option>
+
+                    <option value="high-contrast-dark">
+                        High Contrast Dark
+                    </option>
+
+                </select>
+
+            </div>
+
+        </header>
+
+        <section class="panel">
+
+            <h2>Score trend fixture</h2>
+
+            <p class="muted">
+                Synthetic test data only. No database access.
+            </p>
+
+            <div class="preview-chart">
+
+                <canvas id="trend-chart"
+                        role="img"
+                        aria-label="Synthetic raw scores, moving average and target for three mocks">
+
+                    See the data table below.
+
+                </canvas>
+
+            </div>
+
+            <table>
+
+                <caption>Chart data alternative</caption>
+
+                <thead>
+                    <tr>
+                        <th scope="col">Mock</th>
+                        <th scope="col">Raw score</th>
+                        <th scope="col">Average</th>
+                        <th scope="col">Target</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <th scope="row">1</th>
+                        <td>80</td>
+                        <td>80</td>
+                        <td>140</td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">2</th>
+                        <td>110</td>
+                        <td>95</td>
+                        <td>140</td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">3</th>
+                        <td>125</td>
+                        <td>105</td>
+                        <td>140</td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+            <canvas id="empty-chart" hidden></canvas>
+
+        </section>
+
+        <section class="panel">
+
+            <h2>Test results</h2>
+
+            <ul id="test-results"
+                aria-live="polite"></ul>
+
+        </section>
+
+    </main>
+
+
+    <script src="../../static/vendor/chart.umd.min.js"></script>
+
+    <script src="../../static/js/charts.js"></script>
+
+
+    <script>
+
+        const chartTypeSelect = document.getElementById("preview-chart-type");
+        const themeSelect = document.getElementById("preview-theme-select");
+
+        const themeStylesheet = document.getElementById(
+            "preview-theme"
+        );
+
+        const canvas = document.getElementById(
+            "trend-chart"
+        );
+
+        const emptyCanvas = document.getElementById(
+            "empty-chart"
+        );
+
+        const results = document.getElementById(
+            "test-results"
+        );
+
+
+        /* Synthetic fixture values */
+
+        const sample = {
+            labels: ["Mock 1", "Mock 2", "Mock 3"],
+            raw: [80, 110, 125],
+            average: [80, 95, 105],
+            target: [140, 140, 140]
+        };
+
+
+        /* Browser test helpers */
+
+        function assert(condition, message) {
+
+            if (!condition) {
+                throw new Error(message);
+            }
+
+        }
+
+        function check(label, test) {
+
+            const item = document.createElement("li");
+
+            try {
+
+                test();
+
+                item.className = "pass";
+                item.textContent = "PASS: " + label;
+
+                results.appendChild(item);
+
+                return true;
+
+            } catch (error) {
+
+                item.className = "fail";
+
+                item.textContent =
+                    "FAIL: " + label + " — " + error.message;
+
+                results.appendChild(item);
+
+                return false;
+
+            }
+        }
+
+
+        /* Rendering checks */
+
+        function runChecks() {
+
+            results.replaceChildren();
+
+
+            if (!check("Pinned Chart.js loaded", () => {
+
+                assert(
+                    window.Chart?.version === "4.6.3",
+                    "Expected Chart.js 4.6.3"
+                );
+
+            })) {
+                return;
+            }
+
+
+            if (!check("Shared chart helper available", () => {
+
+                assert(
+                    typeof window.CETCharts?.getPalette === "function"
+                    && typeof window.CETCharts?.createChart === "function",
+                    "charts.js is not implemented"
+                );
+
+            })) {
+                return;
+            }
+
+
+            let palette;
+
+            if (!check("Chart palette matches active CSS theme", () => {
+
+                palette = CETCharts.getPalette();
+
+                const styles = getComputedStyle(
+                    document.documentElement
+                );
+
+                const tokens = {
+                    raw: "--chart-raw",
+                    movingAverage: "--chart-moving-average",
+                    target: "--chart-target",
+                    easy: "--chart-easy",
+                    medium: "--chart-medium",
+                    hard: "--chart-hard",
+                    text: "--chart-text",
+                    grid: "--chart-grid"
+                };
+
+                for (const [key, token] of Object.entries(tokens)) {
+
+                    const expected = styles
+                        .getPropertyValue(token)
+                        .trim();
+
+                    assert(
+                        expected && palette[key] === expected,
+                        token
+                    );
+
+                }
+
+            })) {
+                return;
+            }
+
+
+            const snapshot = JSON.stringify(sample);
+
+
+            const config = {
+                type: chartTypeSelect.value,
+
+                data: {
+
+                    labels: sample.labels,
+
+                    datasets: [
+
+                        {
+                            label: "Raw score",
+                            data: sample.raw,
+                            borderColor: palette.raw,
+                            backgroundColor: palette.raw,
+                            pointStyle: "circle"
+                        },
+
+                        {
+                            label: "Moving average",
+                            data: sample.average,
+                            borderColor: palette.movingAverage,
+                            backgroundColor: palette.movingAverage,
+                            borderDash: [6, 4],
+                            pointStyle: "rect"
+                        },
+
+                        {
+                            label: "Target",
+                            data: sample.target,
+                            borderColor: palette.target,
+                            backgroundColor: palette.target,
+                            borderDash: [2, 4],
+                            pointRadius: 0
+                        }
+
+                    ]
+
+                },
+
+                options: {
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 200
+                        }
+                    }
+                }
+
+            };
+
+
+            let chart;
+
+            if (!check(config.type + " chart renders", () => {
+                chart = CETCharts.createChart(canvas, config);
+
+                assert(chart && Chart.getChart(canvas) === chart,
+                    "Chart was not registered");
+
+                assert(chart.config.type === config.type,
+                    "Chart type differs");
+            })) {
+                return;
+            }
+
+
+            check("Original chart values preserved", () => {
+
+                assert(
+                    JSON.stringify(sample) === snapshot,
+                    "Input values changed"
+                );
+
+                assert(
+                    JSON.stringify(
+                        chart.data.datasets.map(d => d.data)
+                    )
+                    === JSON.stringify([
+                        sample.raw,
+                        sample.average,
+                        sample.target
+                    ]),
+                    "Rendered values differ"
+                );
+
+            });
+
+
+            check("Theme colours applied to axes and legend", () => {
+
+                assert(
+                    chart.options.scales.x.ticks.color === palette.text,
+                    "X axis colour"
+                );
+
+                assert(
+                    chart.options.scales.y.ticks.color === palette.text,
+                    "Y axis colour"
+                );
+
+                assert(
+                    chart.options.scales.y.grid.color === palette.grid,
+                    "Y grid colour"
+                );
+
+                assert(
+                    chart.options.plugins.legend.labels.color === palette.text,
+                    "Legend colour"
+                );
+
+            });
+
+
+            check("Responsive options and score bounds", () => {
+
+                assert(
+                    chart.options.responsive === true,
+                    "Responsive disabled"
+                );
+
+                assert(
+                    chart.options.maintainAspectRatio === false,
+                    "Container sizing disabled"
+                );
+
+                assert(
+                    chart.options.scales.y.min === 0
+                    && chart.options.scales.y.max === 200,
+                    "Score bounds changed"
+                );
+
+            });
+
+
+            check("Canvas can be safely reused", () => {
+
+                const previous = chart;
+
+                chart = CETCharts.createChart(
+                    canvas,
+                    config
+                );
+
+                assert(
+                    chart
+                    && chart !== previous
+                    && Chart.getChart(canvas) === chart,
+                    "Old chart was not replaced"
+                );
+
+            });
+
+
+            check("Empty chart is not rendered", () => {
+
+                const chart = CETCharts.createChart(
+
+                    emptyCanvas,
+
+                    {
+                        type: "line",
+
+                        data: {
+                            labels: [],
+                            datasets: []
+                        }
+                    }
+
+                );
+
+                assert(
+                    chart === null
+                    && !Chart.getChart(emptyCanvas),
+                    "Empty chart must not be created"
+                );
+
+            });
+
+        }
+
+
+        /* Switch preview themes */
+        chartTypeSelect.addEventListener("change", runChecks);
+        themeSelect.addEventListener("change", () => {
+
+            document.documentElement.dataset.theme =
+                themeSelect.value;
+
+            themeStylesheet.addEventListener(
+                "load",
+                runChecks,
+                { once: true }
+            );
+
+            themeStylesheet.href =
+                "../../static/css/themes/"
+                + themeSelect.value
+                + ".css";
+
+        });
+
+
+        window.addEventListener(
+            "load",
+            runChecks,
+            { once: true }
+        );
+
+    </script>
+
+</body>
+</html>

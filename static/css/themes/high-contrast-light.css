@@ -1,0 +1,69 @@
+/* High-contrast light palette. */
+:root {
+    color-scheme: light;
+
+    --accent: #0039A6;
+    --accent-hover: #002A7A;
+    --accent-pressed: #001942;
+    --accent-text: var(--accent);
+
+    --background: #FFFFFF;
+    --panel-background: #FFFFFF;
+    --card-background: #FFFFFF;
+    --sidebar: #000000;
+    --border: #000000;
+    --table-grid: #000000;
+    --table-outer-border-size: 3px;
+
+    --text-primary: #000000;
+    --text-secondary: #000000;
+    --text-light: #FFFFFF;
+    --timestamp-text: #000000;
+
+    --button-primary-text: #FFFFFF;
+    --button-primary-hover-text: #FFFFFF;
+    --button-primary-pressed-text: #FFFFFF;
+
+    --button-secondary: var(--accent);
+    --button-secondary-hover: var(--accent-hover);
+    --button-secondary-pressed: var(--accent-pressed);
+    --button-secondary-text: var(--button-primary-text);
+    --button-secondary-hover-text: var(--button-primary-hover-text);
+    --button-secondary-pressed-text: var(--button-primary-pressed-text);
+
+    --input-border: #000000;
+    --input-success-background: #E0FFE0;
+    --input-error-background: #FFE5E5;
+
+    --table-header-text: #FFFFFF;
+    --table-selection: #DDEBFF;
+
+    --status-success: #006400;
+    --status-warning: #7A3D00;
+    --status-error: #A30000;
+    --status-info: #0039A6;
+
+    --status-success-background: #E0FFE0;
+    --status-warning-background: #FFF4CC;
+    --status-error-background: #FFE5E5;
+    --status-info-background: #E3EFFF;
+
+    --status-success-text: var(--status-success);
+    --status-warning-text: var(--status-warning);
+    --status-error-text: var(--status-error);
+    --status-info-text: var(--status-info);
+
+    --summary-border: #006400;
+    --disabled-background: #E5E5E5;
+    --warning-light: #FFFF00;
+
+    --focus-ring: var(--accent);
+    --focus-on-sidebar: #FFFFFF;
+
+    --chart-raw: var(--accent);
+    --chart-moving-average: #006400;
+    --chart-target: #A62900;
+    --chart-easy: #006400;
+    --chart-medium: #7A4B00;
+    --chart-hard: #A30000;
+}

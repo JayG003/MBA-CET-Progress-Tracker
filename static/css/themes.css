@@ -1,0 +1,32 @@
+:root {
+    --button-primary: var(--accent);
+    --button-primary-hover: var(--accent-hover);
+    --button-primary-pressed: var(--accent-pressed);
+
+    --sidebar-text: var(--text-light);
+    --sidebar-active-background: var(--accent);
+    --sidebar-active-text: var(--button-primary-text);
+
+    --input-background: var(--card-background);
+    --input-text: var(--text-primary);
+    --input-placeholder: var(--text-secondary);
+    --input-caret: var(--accent);
+
+    --table-header: var(--accent);
+    --table-background: var(--card-background);
+    --table-text: var(--text-primary);
+
+    --summary-background: var(--status-success-background);
+    --summary-text: var(--status-success-text);
+
+    --stat-card-background: var(--card-background);
+    --stat-card-border: var(--border);
+    --stat-card-title: var(--text-primary);
+    --stat-card-value: var(--accent-text);
+    --stat-card-description: var(--text-secondary);
+
+    --status-available: var(--status-success);
+
+    --chart-text: var(--text-secondary);
+    --chart-grid: var(--table-grid);
+}

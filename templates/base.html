@@ -1,23 +1,201 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ active_theme.id }}">
 <head>
     <meta charset="UTF-8">
 
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>
-        {% block title %}MBA CET Mock Test Tracker{% endblock %}
-    </title>
+    <title>{{ page_title }} - MBA CET Mock Test Tracker</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/themes.css') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename=active_theme.stylesheet) }}">
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
+
+    <script src="{{ url_for('static', filename='js/navigation.js') }}"
+            defer></script>
 </head>
 <body>
 
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+    <a class="skip-link" href="#main-content">
+        Skip to main content
+    </a>
+
+    <div class="app-shell">
+
+        <aside class="sidebar" id="app-sidebar">
+
+            <div class="sidebar-heading">
+
+                <a class="brand" href="{{ url_for('dashboard') }}">
+                    <strong>MBA CET</strong>
+                    <span>Mock Test Tracker</span>
+                </a>
+
+                <button id="navigation-toggle"
+                        class="navigation-toggle"
+                        type="button"
+                        aria-controls="app-sidebar"
+                        aria-expanded="true"
+                        aria-label="Collapse navigation"
+                        title="Collapse navigation"
+                        hidden>
+
+                    <svg viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true"
+                         focusable="false">
+
+                        <rect x="3" y="4" width="18" height="16" rx="2"/>
+                        <path d="M9 4v16"/>
+
+                    </svg>
+
+                </button>
+
+            </div>
+
+            <nav id="main-navigation"
+                 class="main-nav"
+                 aria-label="Main navigation">
+
+                {% for endpoint, label in navigation %}
+
+                    <a class="nav-link{% if request.endpoint == endpoint %} is-active{% endif %}"
+                       href="{{ url_for(endpoint) }}"
+                       aria-label="{{ label }}"
+                       title="{{ label }}"
+                       {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.8"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true"
+                             focusable="false">
+
+                            {% if endpoint == "dashboard" %}
+
+                                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                                <rect x="14" y="14" width="7" height="7" rx="1"/>
+
+                            {% elif endpoint == "add_mock" %}
+
+                                <path d="M5 3h10l4 4v14H5z"/>
+                                <path d="M15 3v5h4M9 14h6M12 11v6"/>
+
+                            {% elif endpoint == "mock_history" %}
+
+                                <path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/>
+
+                            {% elif endpoint == "analytics_page" %}
+
+                                <path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-7"/>
+
+                            {% elif endpoint == "goals_page" %}
+
+                                <circle cx="12" cy="12" r="9"/>
+                                <circle cx="12" cy="12" r="5"/>
+                                <circle cx="12" cy="12" r="1"/>
+
+                            {% elif endpoint == "settings_page" %}
+
+                                <path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h4m4 0h8"/>
+                                <circle cx="9" cy="6" r="2"/>
+                                <circle cx="15" cy="12" r="2"/>
+                                <circle cx="10" cy="18" r="2"/>
+
+                            {% endif %}
+
+                        </svg>
+
+                        <span class="nav-label">
+                            {{ label }}
+                        </span>
+
+                    </a>
+
+                {% endfor %}
+
+            </nav>
+
+            <p class="app-version">
+                Version {{ version }}
+            </p>
+
+        </aside>
+
+        <main class="main-content" id="main-content" tabindex="-1">
+
+            <header class="page-header">
+
+                <h1>{{ page_title }}</h1>
+
+                <form class="theme-form"
+                      method="post"
+                      action="{{ url_for('settings_page') }}">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token }}">
+
+                    <input type="hidden"
+                           name="return_to"
+                           value="{{ request.endpoint }}">
+
+                    <label class="visually-hidden" for="theme">
+                        Application theme
+                    </label>
+
+                    <select id="theme" name="theme" required>
+
+                        {% for theme in themes %}
+
+                            <option value="{{ theme.id }}"
+                                {% if theme.id == active_theme.id %}
+                                    selected
+                                {% endif %}>
+
+                                {{ theme.name }}
+
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <noscript>
+
+                        <button class="button-primary"
+                                type="submit"
+                                aria-label="Apply theme">
+                            Apply
+                        </button>
+
+                    </noscript>
+
+                </form>
+
+            </header>
+
+            {% block content %}{% endblock %}
+
+        </main>
+
+    </div>
 
 </body>
 </html>
