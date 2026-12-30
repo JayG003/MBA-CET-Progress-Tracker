@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block content %}
+<form id="mock-form"
+      class="entry-form"
+      method="post"
+      action="{{ form_action }}"
+      data-max-total="{{ max_total }}">
+
+    <input type="hidden"
+           name="csrf_token"
+           value="{{ csrf_token }}">
+
+    <p class="muted">
+        MAH MBA/MMS CET {{ exam_year }} · Full mock · {{ max_total }} marks
+    </p>
+
+    {% if error %}
+        <div class="form-error" role="alert">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    {% if duplicate_token %}
+
+        <section class="panel"
+                 aria-labelledby="duplicate-results">
+
+            <h2 id="duplicate-results">Matching mock results</h2>
+
+            <ul>
+
+                {% for mock in duplicate_matches %}
+
+                    <li>
+                        <strong>{{ mock.mock_name }}</strong>
+
+                        <span class="muted">
+                            {{ mock.test_date }} ·
+                            {{ mock.institute_name }} ·
+                            {{ mock.difficulty }}
+                        </span>
+
+                        <strong>
+                            {{ mock.total }}/{{ max_total }}
+                        </strong>
+                    </li>
+
+                {% endfor %}
+
+            </ul>
+
+            <p class="muted">
+                {% if edit_mock_id is not none %}
+                    Confirm only if this result represents an intentional
+                    separate sitting. The existing mock will be updated,
+                    not copied. If you change any entries, select Save Changes
+                    to review again.
+                {% else %}
+                    Save as a separate sitting only if you intentionally
+                    completed another mock with these details.
+                    If you change any entries, select Save Mock to review again.
+                {% endif %}
+            </p>
+
+        </section>
+
+    {% endif %}
+
+    <section class="panel" aria-labelledby="mock-information">
+
+        <h2 id="mock-information">Mock information</h2>
+
+        <div class="form-grid">
+
+            <div class="form-field">
+
+                <label for="mock-name">Mock test name</label>
+
+                <input type="text"
+                       id="mock-name"
+                       name="mock_name"
+                       value="{{ form_values.get('mock_name', '') }}"
+                       maxlength="{{ max_mock_name_length }}"
+                       required>
+
+            </div>
+
+            <div class="form-field">
+
+                <label for="institute-name">Institute</label>
+
+                <input type="text"
+                       id="institute-name"
+                       name="institute_name"
+                       value="{{ form_values.get('institute_name', '') }}"
+                       list="institute-options"
+                       maxlength="{{ max_institute_name_length }}"
+                       aria-describedby="institute-help"
+                       required>
+
+                <datalist id="institute-options">
+
+                    {% for institute in institutes %}
+                        <option value="{{ institute.name }}"></option>
+                    {% endfor %}
+
+                </datalist>
+
+                <small id="institute-help" class="muted">
+                    Select an existing institute or enter a new name.
+                </small>
+
+            </div>
+
+            <div class="form-field">
+
+                <label for="test-date">Test date</label>
+
+                <input type="date"
+                       id="test-date"
+                       name="test_date"
+                       value="{{ form_values.get('test_date', '') }}"
+                       max="{{ today }}"
+                       required>
+
+            </div>
+
+            <div class="form-field">
+
+                <label for="difficulty">Overall difficulty</label>
+
+                <select id="difficulty"
+                        name="difficulty"
+                        required>
+
+                    <option value=""
+                            disabled
+                            {% if form_values.get("difficulty") not in ("Easy", "Medium", "Hard") %}
+                                selected
+                            {% endif %}>
+                        Select difficulty
+                    </option>
+
+                    {% for difficulty in ("Easy", "Medium", "Hard") %}
+
+                        <option value="{{ difficulty }}"
+                                {% if form_values.get("difficulty") == difficulty %}
+                                    selected
+                                {% endif %}>
+                            {{ difficulty }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+                <small class="muted">
+                    Judge difficulty independently of your score.
+                </small>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="panel" aria-labelledby="section-marks">
+
+        <h2 id="section-marks">Section-wise marks</h2>
+
+        <div class="form-grid">
+
+            {% for section, maximum in section_maxima.items() %}
+
+                {% set field = section|lower ~ '_marks' %}
+
+                <div class="form-field">
+
+                    <label for="{{ field }}">
+                        {{ section }} — {{ section_names[section] }}
+                        (max {{ maximum }})
+                    </label>
+
+                    <input type="number"
+                           id="{{ field }}"
+                           name="{{ field }}"
+                           value="{{ form_values.get(field, '') }}"
+                           min="0"
+                           max="{{ maximum }}"
+                           step="1"
+                           inputmode="numeric"
+                           aria-describedby="{{ field }}-error"
+                           data-mark
+                           required>
+
+                    <small id="{{ field }}-error"
+                           class="field-error"
+                           hidden></small>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="score-preview">
+
+            <div class="score-preview-row">
+
+                <label for="mock-total">Total marks</label>
+
+                <strong>
+                    <output id="mock-total">—</output>/{{ max_total }}
+                </strong>
+
+            </div>
+
+            <div class="score-preview-row">
+
+                <label for="mock-percentage">
+                    Percentage of maximum
+                </label>
+
+                <strong>
+                    <output id="mock-percentage">—</output>
+                </strong>
+
+            </div>
+
+            <progress id="mock-progress"
+                      class="score-progress"
+                      max="{{ max_total }}"
+                      value="0"
+                      aria-label="Raw score"
+                      hidden></progress>
+
+            <p id="mock-preview-message" class="muted">
+                Enter all four valid section marks to calculate the score.
+            </p>
+
+        </div>
+
+    </section>
+
+    <section class="panel" aria-labelledby="mock-notes">
+
+        <h2 id="mock-notes">Additional information</h2>
+
+        <div class="form-field">
+
+            <label for="notes">Notes (optional)</label>
+
+            <textarea id="notes"
+                      name="notes"
+                      maxlength="{{ max_notes_length }}"
+                      rows="4">{{ form_values.get("notes", "") }}</textarea>
+
+        </div>
+
+        <div class="form-confirmation">
+
+            <input type="checkbox"
+                   id="confirm-format"
+                   name="confirm_format"
+                   value="1"
+                   {% if form_values.get("confirm_format") == "1" %}
+                       checked
+                   {% endif %}
+                   required>
+
+            <label for="confirm-format">
+                I confirm this is a completed mock following the
+                {{ exam_year }} examination pattern.
+            </label>
+
+        </div>
+
+    </section>
+
+    <div class="form-actions">
+
+        <a class="button-secondary"
+           href="{{ cancel_url }}">Cancel</a>
+
+        {% if edit_mock_id is not none %}
+
+            <button class="button-primary"
+                    type="submit">Save Changes</button>
+
+        {% else %}
+
+            <button class="button-primary"
+                    type="submit">Save Mock</button>
+
+        {% endif %}
+
+        {% if duplicate_token %}
+            <button class="button-primary"
+                    type="submit"
+                    name="duplicate_token"
+                    value="{{ duplicate_token }}">
+
+                {% if edit_mock_id is not none %}
+                    Confirm duplicate edit
+                {% else %}
+                    Save as separate sitting
+                {% endif %}
+
+            </button>
+        {% endif %}
+
+    </div>
+
+</form>
+
+<script src="{{ url_for('static', filename='js/mock_form.js') }}"
+        defer></script>
+
+{% endblock %}

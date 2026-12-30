@@ -8,6 +8,13 @@ from math import sqrt
 
 from analytics import (
     prepare_mocks,
+    resolve_applicable_goal,
+    evaluate_mock_goal,
+    combined_goal_summary,
+    combined_goal_summary,
+    combined_section_summary,
+    compare_mocks,
+    compare_mocks_with_profiles,
     overall_summary,
     goal_summary,
     section_summary,
@@ -3688,3 +3695,2528 @@ class TestAnalytics(unittest.TestCase):
         self.assertEqual(
             met["total_section_deficit"], 0
         )
+    def test_compare_mocks_raw_differences(self):
+
+        first = self.make_mock(
+            1, (45, 8, 30, 32),
+            difficulty="Hard",
+            institute_id=1
+        )
+
+        second = self.make_mock(
+            2, (45, 8, 31, 32),
+            difficulty="Easy",
+            institute_id=2
+        )
+
+        result = compare_mocks(
+            [second, first],
+            None,
+            pattern=self.pattern
+        )
+
+        self.assertEqual(result["mock_a"]["id"], 1)
+        self.assertEqual(result["mock_b"]["id"], 2)
+        self.assertEqual(result["mock_a"]["total"], 115)
+        self.assertEqual(result["mock_b"]["total"], 116)
+        self.assertEqual(result["total_change"], 1)
+
+        self.assertAlmostEqual(
+            result["percentage_point_change"],
+            100 / 150
+        )
+
+        self.assertEqual(
+            list(result["sections"]),
+            ["LR", "AR", "QA", "VARC"]
+        )
+
+        self.assertEqual(
+            [
+                section["change"]
+                for section in result["sections"].values()
+            ],
+            [0, 0, 1, 0]
+        )
+
+
+    def test_compare_mocks_current_goal_gaps(self):
+
+        mocks = [
+            self.make_mock(1, (45, 8, 30, 32)),
+            self.make_mock(2, (45, 8, 31, 32))
+        ]
+
+        result = compare_mocks(
+            mocks,
+            self.make_goals((50, 10, 35, 35)),
+            pattern=self.pattern
+        )
+
+        self.assertEqual(result["goal_total"], 130)
+        self.assertEqual(result["a_goal_gap"], -15)
+        self.assertEqual(result["b_goal_gap"], -14)
+
+        self.assertEqual(
+            result["sections"]["QA"],
+            {
+                "maximum": 40,
+                "a_marks": 30,
+                "b_marks": 31,
+                "change": 1,
+                "target": 35,
+                "a_gap": -5,
+                "b_gap": -4
+            }
+        )
+
+
+    def test_compare_mocks_zero_and_unset_goals(self):
+
+        mocks = [
+            self.make_mock(1, (0, 0, 0, 0)),
+            self.make_mock(2, (60, 10, 40, 40))
+        ]
+
+        unset = compare_mocks(
+            mocks,
+            None,
+            pattern=self.pattern
+        )
+
+        self.assertIsNone(unset["goal_total"])
+        self.assertIsNone(unset["a_goal_gap"])
+        self.assertIsNone(unset["b_goal_gap"])
+        self.assertIsNone(unset["sections"]["LR"]["target"])
+        self.assertIsNone(unset["sections"]["LR"]["a_gap"])
+
+        zero = compare_mocks(
+            mocks,
+            self.make_goals((0, 0, 0, 0)),
+            pattern=self.pattern
+        )
+
+        self.assertEqual(zero["goal_total"], 0)
+        self.assertEqual(zero["a_goal_gap"], 0)
+        self.assertEqual(zero["b_goal_gap"], 150)
+        self.assertEqual(zero["sections"]["LR"]["b_gap"], 60)
+
+
+    def test_compare_mocks_chronology_and_decline(self):
+
+        mocks = [
+            self.make_mock(
+                1, (0, 0, 0, 0),
+                test_date="2026-12-03"
+            ),
+            self.make_mock(
+                2, (60, 10, 40, 40),
+                test_date="2026-12-01"
+            )
+        ]
+
+        result = compare_mocks(
+            mocks,
+            None,
+            pattern=self.pattern
+        )
+
+        self.assertEqual(result["mock_a"]["id"], 2)
+        self.assertEqual(result["mock_b"]["id"], 1)
+        self.assertEqual(result["total_change"], -150)
+        self.assertEqual(result["percentage_point_change"], -100)
+
+
+    def test_compare_mocks_identical_scores_and_no_mutation(self):
+
+        mocks = [
+            self.make_mock(2),
+            self.make_mock(1)
+        ]
+
+        goals = self.make_goals()
+
+        before_mocks = deepcopy(mocks)
+        before_goals = deepcopy(goals)
+
+        result = compare_mocks(
+            mocks,
+            goals,
+            pattern=self.pattern
+        )
+
+        self.assertEqual(result["total_change"], 0)
+        self.assertEqual(result["percentage_point_change"], 0)
+
+        self.assertEqual(mocks, before_mocks)
+        self.assertEqual(goals, before_goals)
+
+
+    def test_compare_mocks_rejects_invalid_records_and_count(self):
+
+        first = self.make_mock(1)
+        second = self.make_mock(2)
+
+        for records in (
+            [],
+            [first],
+            [first, second, self.make_mock(3)],
+            [first, first],
+            [first, {**second, "qa_marks": 41}],
+            [first, {**second, "pattern_id": "old-pattern"}]
+        ):
+            with self.subTest(records=records):
+
+                with self.assertRaises(ValueError):
+
+                    compare_mocks(
+                        records,
+                        None,
+                        pattern=self.pattern
+                    )
+
+        with self.assertRaises(ValueError):
+
+            compare_mocks(
+                [first, second],
+                self.make_goals((61, 10, 40, 40)),
+                pattern=self.pattern
+            )
+
+    def resolve_profile(self, difficulty, profiles):
+
+        return resolve_applicable_goal(
+            difficulty,
+            profiles,
+            pattern=self.pattern
+        )
+
+    def test_goal_resolution_prefers_specific_profile(self):
+
+        profiles = {
+            "General": dict(
+                self.make_goals((45, 8, 31, 32)),
+                goal_scope="General"
+            ),
+            "Easy": dict(
+                self.make_goals((55, 10, 35, 35)),
+                goal_scope="Easy"
+            ),
+            "Medium": dict(
+                self.make_goals((45, 8, 30, 32)),
+                goal_scope="Medium"
+            ),
+            "Hard": dict(
+                self.make_goals((40, 7, 26, 27)),
+                goal_scope="Hard"
+            )
+        }
+
+        for difficulty in ("Easy", "Medium", "Hard"):
+
+            with self.subTest(difficulty=difficulty):
+
+                result = self.resolve_profile(
+                    difficulty, profiles
+                )
+
+                self.assertEqual(
+                    result, profiles[difficulty]
+                )
+
+                self.assertIsNot(
+                    result, profiles[difficulty]
+                )
+
+    def test_goal_resolution_general_fallback(self):
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        for difficulty in ("Easy", "Medium", "Hard"):
+
+            for profiles in (
+                {"General": general},
+                {"General": general, difficulty: None}
+            ):
+
+                with self.subTest(
+                    difficulty=difficulty,
+                    profiles=profiles
+                ):
+
+                    result = self.resolve_profile(
+                        difficulty, profiles
+                    )
+
+                    self.assertEqual(result, general)
+
+                    self.assertIsNot(result, general)
+
+    def test_goal_resolution_unavailable_and_specific_only(self):
+
+        easy = dict(
+            self.make_goals(),
+            goal_scope="Easy"
+        )
+
+        for profiles in (
+            {},
+            {"General": None},
+            {"Easy": easy}
+        ):
+
+            self.assertIsNone(
+                self.resolve_profile("Hard", profiles)
+            )
+
+        self.assertEqual(
+            self.resolve_profile(
+                "Easy", {"Easy": easy}
+            ),
+            easy
+        )
+
+    def test_goal_resolution_explicit_zero_and_partial_zero(self):
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        for targets in (
+            (0, 0, 0, 0),
+            (40, 0, 26, 27)
+        ):
+
+            with self.subTest(targets=targets):
+
+                hard = dict(
+                    self.make_goals(targets),
+                    goal_scope="Hard"
+                )
+
+                self.assertEqual(
+                    self.resolve_profile(
+                        "Hard",
+                        {
+                            "General": general,
+                            "Hard": hard
+                        }
+                    ),
+                    hard
+                )
+
+    def test_goal_resolution_rejects_invalid_difficulty_and_mapping(self):
+
+        for difficulty in (
+            "General", "easy", " Hard ",
+            "", None, 1, []
+        ):
+
+            with self.subTest(difficulty=difficulty):
+
+                with self.assertRaises(ValueError):
+
+                    self.resolve_profile(
+                        difficulty, {}
+                    )
+
+        for profiles in (
+            None,
+            [],
+            42,
+            {"Impossible": None},
+            {1: None}
+        ):
+
+            with self.subTest(profiles=profiles):
+
+                with self.assertRaises(ValueError):
+
+                    self.resolve_profile(
+                        "Hard", profiles
+                    )
+
+    def test_goal_resolution_rejects_invalid_selected_record(self):
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        hard = dict(
+            self.make_goals(),
+            goal_scope="Hard"
+        )
+
+        invalid_records = (
+            [],
+            {},
+            self.make_goals(),
+            dict(hard, goal_scope="Easy"),
+            dict(hard, pattern_id="pattern2026"),
+            dict(hard, qa_target=41),
+            dict(hard, ar_target=False),
+            dict(hard, lr_target=45.0)
+        )
+
+        for invalid in invalid_records:
+
+            with self.subTest(invalid=invalid):
+
+                with self.assertRaises(ValueError):
+
+                    self.resolve_profile(
+                        "Hard",
+                        {
+                            "General": general,
+                            "Hard": invalid
+                        }
+                    )
+
+        with self.assertRaises(ValueError):
+
+            self.resolve_profile(
+                "Hard", {"General": hard}
+            )
+
+    def test_goal_resolution_accepts_sqlite_row_without_mutation(self):
+
+        with closing(sqlite3.connect(":memory:")) as conn:
+
+            conn.row_factory = sqlite3.Row
+
+            row = conn.execute("""
+                SELECT
+                    7 AS id,
+                    'pattern2027' AS pattern_id,
+                    40 AS lr_target,
+                    7 AS ar_target,
+                    26 AS qa_target,
+                    27 AS varc_target,
+                    '2026-12-01T09:00:00+00:00'
+                        AS effective_at,
+                    'Hard' AS goal_scope
+            """).fetchone()
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        before_general = deepcopy(general)
+
+        profiles = {
+            "General": general,
+            "Hard": row
+        }
+
+        result = self.resolve_profile(
+            "Hard", profiles
+        )
+
+        self.assertEqual(result, dict(row))
+
+        result["qa_target"] = 0
+
+        fallback = self.resolve_profile(
+            "Easy", profiles
+        )
+
+        fallback["qa_target"] = 0
+
+        self.assertEqual(
+            row["qa_target"], 26
+        )
+
+        self.assertIs(
+            profiles["Hard"], row
+        )
+
+        self.assertEqual(
+            profiles["General"], before_general
+        )
+
+    def test_goal_resolution_rejects_inactive_pattern(self):
+
+        invalid_pattern = dict(
+            self.pattern,
+            id="pattern2026"
+        )
+
+        with self.assertRaises(ValueError):
+
+            resolve_applicable_goal(
+                "Hard",
+                {},
+                pattern=invalid_pattern
+            )
+
+    def evaluate_profile_mock(
+        self,
+        marks,
+        profiles,
+        difficulty="Hard"
+    ):
+
+        return evaluate_mock_goal(
+            self.make_mock(
+                1, marks, difficulty=difficulty
+            ),
+            profiles,
+            pattern=self.pattern
+        )
+
+    def test_individual_goal_specific_profile_calculations(self):
+
+        general = dict(
+            self.make_goals((45, 8, 31, 32)),
+            goal_scope="General"
+        )
+
+        hard = dict(
+            self.make_goals((40, 7, 26, 27)),
+            goal_scope="Hard"
+        )
+
+        result = self.evaluate_profile_mock(
+            (38, 8, 25, 27),
+            {"General": general, "Hard": hard}
+        )
+
+        self.assertEqual(result["goals"], hard)
+
+        self.assertEqual(
+            result["mock"]["total"], 98
+        )
+
+        self.assertAlmostEqual(
+            result["mock"]["score_percent"],
+            100 * 98 / 150
+        )
+
+        self.assertEqual(result["goal_total"], 100)
+        self.assertEqual(result["signed_gap"], -2)
+        self.assertEqual(result["improvement_needed"], 2)
+        self.assertEqual(result["attainment_percent"], 98)
+        self.assertFalse(result["goal_hit"])
+        self.assertFalse(result["all_positive_sections_hit"])
+        self.assertEqual(result["total_section_deficit"], 3)
+
+        for section, marks, maximum, target, gap, deficit in (
+            ("LR", 38, 60, 40, -2, 2),
+            ("AR", 8, 10, 7, 1, 0),
+            ("QA", 25, 40, 26, -1, 1),
+            ("VARC", 27, 40, 27, 0, 0)
+        ):
+
+            with self.subTest(section=section):
+
+                metrics = result["sections"][section]
+
+                self.assertEqual(
+                    metrics["marks"], marks
+                )
+
+                self.assertEqual(
+                    metrics["maximum_marks"], maximum
+                )
+
+                self.assertEqual(
+                    metrics["target"], target
+                )
+
+                self.assertEqual(
+                    metrics["signed_gap"], gap
+                )
+
+                self.assertEqual(
+                    metrics["improvement_needed"], deficit
+                )
+
+                self.assertAlmostEqual(
+                    metrics["attainment_percent"],
+                    100 * marks / target
+                )
+
+                self.assertEqual(
+                    metrics["goal_hit"],
+                    marks >= target
+                )
+
+    def test_individual_goal_general_fallback(self):
+
+        general = dict(
+            self.make_goals((45, 8, 31, 32)),
+            goal_scope="General"
+        )
+
+        result = self.evaluate_profile_mock(
+            (38, 8, 25, 27),
+            {"General": general, "Hard": None}
+        )
+
+        self.assertEqual(
+            result["goals"]["goal_scope"],
+            "General"
+        )
+
+        self.assertEqual(result["goal_total"], 116)
+        self.assertEqual(result["signed_gap"], -18)
+        self.assertEqual(result["improvement_needed"], 18)
+
+        self.assertAlmostEqual(
+            result["attainment_percent"],
+            100 * 98 / 116
+        )
+
+        self.assertEqual(
+            result["sections"]["QA"]["target"],
+            31
+        )
+
+    def test_individual_goal_unavailable(self):
+
+        result = self.evaluate_profile_mock(
+            (38, 8, 25, 27),
+            {}
+        )
+
+        for field in (
+            "goals",
+            "goal_total",
+            "signed_gap",
+            "improvement_needed",
+            "attainment_percent",
+            "goal_hit",
+            "all_positive_sections_hit",
+            "total_section_deficit"
+        ):
+
+            self.assertIsNone(result[field])
+
+        self.assertEqual(
+            result["mock"]["total"], 98
+        )
+
+        for section, metrics in result["sections"].items():
+
+            self.assertEqual(
+                metrics["marks"],
+                result["mock"][f"{section.lower()}_marks"]
+            )
+
+            for field in (
+                "target",
+                "signed_gap",
+                "improvement_needed",
+                "attainment_percent",
+                "goal_hit"
+            ):
+
+                self.assertIsNone(metrics[field])
+
+    def test_individual_goal_explicit_zero(self):
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        hard = dict(
+            self.make_goals((0, 0, 0, 0)),
+            goal_scope="Hard"
+        )
+
+        result = self.evaluate_profile_mock(
+            (38, 8, 25, 27),
+            {"General": general, "Hard": hard}
+        )
+
+        self.assertEqual(
+            result["goals"]["goal_scope"],
+            "Hard"
+        )
+
+        self.assertEqual(result["goal_total"], 0)
+        self.assertEqual(result["signed_gap"], 98)
+
+        for field in (
+            "improvement_needed",
+            "attainment_percent",
+            "goal_hit",
+            "all_positive_sections_hit",
+            "total_section_deficit"
+        ):
+
+            self.assertIsNone(result[field])
+
+        for metrics in result["sections"].values():
+
+            self.assertEqual(metrics["target"], 0)
+
+            self.assertEqual(
+                metrics["signed_gap"],
+                metrics["marks"]
+            )
+
+            self.assertIsNone(
+                metrics["improvement_needed"]
+            )
+
+            self.assertIsNone(
+                metrics["attainment_percent"]
+            )
+
+            self.assertIsNone(metrics["goal_hit"])
+
+    def test_individual_goal_partial_zero_ignores_zero_goal(self):
+
+        hard = dict(
+            self.make_goals((40, 0, 26, 27)),
+            goal_scope="Hard"
+        )
+
+        result = self.evaluate_profile_mock(
+            (40, 8, 26, 27),
+            {"Hard": hard}
+        )
+
+        ar = result["sections"]["AR"]
+
+        self.assertEqual(result["goal_total"], 93)
+        self.assertEqual(result["signed_gap"], 8)
+        self.assertTrue(result["goal_hit"])
+        self.assertTrue(result["all_positive_sections_hit"])
+        self.assertEqual(result["total_section_deficit"], 0)
+
+        self.assertEqual(ar["target"], 0)
+        self.assertEqual(ar["signed_gap"], 8)
+        self.assertIsNone(ar["improvement_needed"])
+        self.assertIsNone(ar["attainment_percent"])
+        self.assertIsNone(ar["goal_hit"])
+
+    def test_individual_goal_total_hit_can_miss_section(self):
+
+        hard = dict(
+            self.make_goals((40, 7, 26, 27)),
+            goal_scope="Hard"
+        )
+
+        result = self.evaluate_profile_mock(
+            (39, 8, 26, 27),
+            {"Hard": hard}
+        )
+
+        self.assertEqual(
+            result["mock"]["total"], 100
+        )
+
+        self.assertEqual(result["signed_gap"], 0)
+        self.assertEqual(result["improvement_needed"], 0)
+        self.assertTrue(result["goal_hit"])
+        self.assertFalse(result["all_positive_sections_hit"])
+        self.assertEqual(result["total_section_deficit"], 1)
+
+    def test_individual_goal_score_boundaries_and_uncapped_attainment(self):
+
+        hard = dict(
+            self.make_goals((40, 7, 26, 27)),
+            goal_scope="Hard"
+        )
+
+        for marks, gap, deficit, attainment, hit in (
+            ((0, 0, 0, 0), -100, 100, 0, False),
+            ((60, 10, 40, 40), 50, 0, 150, True)
+        ):
+
+            with self.subTest(marks=marks):
+
+                result = self.evaluate_profile_mock(
+                    marks,
+                    {"Hard": hard}
+                )
+
+                self.assertEqual(result["signed_gap"], gap)
+
+                self.assertEqual(
+                    result["improvement_needed"],
+                    deficit
+                )
+
+                self.assertEqual(
+                    result["attainment_percent"],
+                    attainment
+                )
+
+                self.assertEqual(
+                    result["goal_hit"], hit
+                )
+
+                self.assertEqual(
+                    result["all_positive_sections_hit"],
+                    hit
+                )
+
+                self.assertEqual(
+                    result["total_section_deficit"],
+                    deficit
+                )
+
+    def test_individual_goal_rejects_invalid_input(self):
+
+        mock = self.make_mock(
+            1, difficulty="Hard"
+        )
+
+        hard = dict(
+            self.make_goals((40, 7, 26, 27)),
+            goal_scope="Hard"
+        )
+
+        for invalid in (
+            None,
+            {},
+            dict(mock, qa_marks=41),
+            dict(mock, lr_marks=True),
+            dict(mock, difficulty="Extreme"),
+            dict(mock, pattern_id="pattern2026")
+        ):
+
+            with self.subTest(mock=invalid):
+
+                with self.assertRaises(ValueError):
+
+                    evaluate_mock_goal(
+                        invalid,
+                        {"Hard": hard},
+                        pattern=self.pattern
+                    )
+
+        with self.assertRaises(ValueError):
+
+            evaluate_mock_goal(
+                mock,
+                {"Hard": dict(hard, qa_target=41)},
+                pattern=self.pattern
+            )
+
+    def test_individual_goal_no_mutation_or_cached_profiles(self):
+
+        mock = self.make_mock(
+            1, (38, 8, 25, 27),
+            difficulty="Hard"
+        )
+
+        profiles = {
+            "Hard": dict(
+                self.make_goals((40, 7, 26, 27)),
+                goal_scope="Hard"
+            )
+        }
+
+        before_mock = deepcopy(mock)
+
+        before_profiles = deepcopy(profiles)
+
+        first = evaluate_mock_goal(
+            mock,
+            profiles,
+            pattern=self.pattern
+        )
+
+        self.assertEqual(mock, before_mock)
+
+        self.assertEqual(profiles, before_profiles)
+
+        profiles["Hard"] = dict(
+            profiles["Hard"],
+            id=2,
+            lr_target=42
+        )
+
+        second = evaluate_mock_goal(
+            mock,
+            profiles,
+            pattern=self.pattern
+        )
+
+        self.assertEqual(first["goal_total"], 100)
+        self.assertEqual(first["goals"]["id"], 1)
+        self.assertEqual(second["goal_total"], 102)
+        self.assertEqual(second["goals"]["id"], 2)
+        self.assertEqual(first["mock"], second["mock"])
+
+        second["mock"]["lr_marks"] = 0
+
+        second["goals"]["lr_target"] = 0
+
+        self.assertEqual(mock, before_mock)
+
+        self.assertEqual(
+            profiles["Hard"]["lr_target"],
+            42
+        )
+
+    def combined_goal_profiles(self):
+        return {
+            "General": dict(
+                self.make_goals((45, 8, 30, 32)),
+                goal_scope="General"
+            ),
+            "Easy": dict(
+                self.make_goals((55, 10, 35, 35)),
+                goal_scope="Easy"
+            ),
+            "Hard": dict(
+                self.make_goals((40, 7, 26, 27)),
+                goal_scope="Hard"
+            )
+        }
+
+    def combined_goal_fixture(self):
+        return [
+            self.make_mock(
+                1, (50, 9, 34, 35),
+                "2026-12-01", "Easy", 1
+            ),
+            self.make_mock(
+                2, (44, 8, 27, 31),
+                "2026-12-02", "Medium", 2
+            ),
+            self.make_mock(
+                3, (38, 8, 25, 27),
+                "2026-12-03", "Hard", 1
+            ),
+            self.make_mock(
+                4, (56, 10, 36, 35),
+                "2026-12-04", "Easy", 2
+            ),
+            self.make_mock(
+                5, (42, 8, 27, 28),
+                "2026-12-05", "Hard", 1
+            )
+        ]
+
+    def summarize_combined_goals(self, mocks, profiles):
+        return combined_goal_summary(
+            mocks,
+            profiles,
+            pattern=self.pattern,
+            defaults=self.defaults
+        )
+
+    def test_combined_goals_mixed_difficulty(self):
+        result = self.summarize_combined_goals(
+            self.combined_goal_fixture(),
+            self.combined_goal_profiles()
+        )
+
+        self.assertEqual(result["count"], 5)
+        self.assertEqual(result["recent_count"], 5)
+        self.assertFalse(result["recent_provisional"])
+
+        self.assertAlmostEqual(result["recent_mean"], 115.6)
+        self.assertEqual(result["recent_goal_mean"], 117)
+        self.assertAlmostEqual(result["recent_goal_raw_mean"], 115.6)
+
+        self.assertAlmostEqual(result["signed_gap"], -1.4)
+        self.assertAlmostEqual(result["improvement_needed"], 1.4)
+
+        self.assertEqual(result["recent_positive_score_total"], 578)
+        self.assertEqual(result["recent_positive_target_total"], 585)
+
+        self.assertAlmostEqual(
+            result["attainment_percent"],
+            100 * 578 / 585
+        )
+
+        self.assertEqual(result["hit_count"], 2)
+        self.assertEqual(result["hit_rate"], 40)
+
+        self.assertEqual(
+            result["all_positive_sections_hit_count"], 2
+        )
+
+        self.assertEqual(
+            result["all_positive_sections_hit_rate"], 40
+        )
+
+        self.assertEqual(result["coverage"], {
+            "defined": 5,
+            "positive": 5,
+            "zero": 0,
+            "missing": 0,
+            "fallback": 1
+        })
+
+        self.assertEqual(
+            result["recent_coverage"],
+            result["coverage"]
+        )
+
+    def test_combined_goals_missing_and_zero_profiles(self):
+        profiles = self.combined_goal_profiles()
+
+        del profiles["General"]
+
+        profiles["Easy"] = dict(
+            self.make_goals((0, 0, 0, 0)),
+            goal_scope="Easy"
+        )
+
+        result = self.summarize_combined_goals(
+            self.combined_goal_fixture(), profiles
+        )
+
+        self.assertAlmostEqual(result["recent_mean"], 115.6)
+
+        self.assertEqual(result["coverage"], {
+            "defined": 4,
+            "positive": 2,
+            "zero": 2,
+            "missing": 1,
+            "fallback": 0
+        })
+
+        self.assertEqual(result["recent_goal_mean"], 50)
+        self.assertEqual(result["recent_goal_raw_mean"], 117)
+        self.assertEqual(result["signed_gap"], 67)
+
+        self.assertEqual(result["recent_positive_score_total"], 203)
+        self.assertEqual(result["recent_positive_target_total"], 200)
+
+        self.assertAlmostEqual(result["attainment_percent"], 101.5)
+
+        self.assertEqual(result["improvement_needed"], 0)
+        self.assertEqual(result["hit_count"], 1)
+        self.assertIsNone(result["hit_rate"])
+
+        # Zero-target surplus must not hide a positive-target shortfall.
+
+        result = self.summarize_combined_goals(
+            self.combined_goal_fixture()[:3],
+            profiles
+        )
+
+        self.assertEqual(result["signed_gap"], 63)
+        self.assertEqual(result["improvement_needed"], 2)
+        self.assertEqual(result["attainment_percent"], 98)
+
+    def test_combined_goals_all_zero_targets(self):
+        profiles = {
+            "General": dict(
+                self.make_goals((0, 0, 0, 0)),
+                goal_scope="General"
+            )
+        }
+
+        result = self.summarize_combined_goals(
+            self.combined_goal_fixture(), profiles
+        )
+
+        self.assertEqual(result["coverage"], {
+            "defined": 5,
+            "positive": 0,
+            "zero": 5,
+            "missing": 0,
+            "fallback": 5
+        })
+
+        self.assertEqual(result["recent_goal_mean"], 0)
+        self.assertAlmostEqual(result["signed_gap"], 115.6)
+
+        self.assertEqual(result["recent_positive_target_total"], 0)
+        self.assertEqual(result["recent_positive_score_total"], 0)
+
+        for field in (
+            "attainment_percent",
+            "improvement_needed",
+            "hit_count",
+            "hit_rate",
+            "all_positive_sections_hit_count",
+            "all_positive_sections_hit_rate"
+        ):
+            self.assertIsNone(result[field])
+
+    def test_combined_goals_no_profiles(self):
+        result = self.summarize_combined_goals(
+            self.combined_goal_fixture(), {}
+        )
+
+        self.assertAlmostEqual(result["recent_mean"], 115.6)
+
+        self.assertEqual(result["coverage"], {
+            "defined": 0,
+            "positive": 0,
+            "zero": 0,
+            "missing": 5,
+            "fallback": 0
+        })
+
+        for field in (
+            "recent_goal_mean",
+            "recent_goal_raw_mean",
+            "signed_gap",
+            "improvement_needed",
+            "attainment_percent",
+            "hit_count",
+            "hit_rate",
+            "all_positive_sections_hit_count",
+            "all_positive_sections_hit_rate"
+        ):
+            self.assertIsNone(result[field])
+
+    def test_combined_goals_empty_history(self):
+        result = self.summarize_combined_goals(
+            [], self.combined_goal_profiles()
+        )
+
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["recent_count"], 0)
+        self.assertFalse(result["recent_provisional"])
+
+        self.assertEqual(result["coverage"], {
+            "defined": 0,
+            "positive": 0,
+            "zero": 0,
+            "missing": 0,
+            "fallback": 0
+        })
+
+        self.assertEqual(
+            result["recent_coverage"],
+            result["coverage"]
+        )
+
+        for field in (
+            "recent_mean",
+            "recent_goal_mean",
+            "recent_goal_raw_mean",
+            "signed_gap",
+            "improvement_needed",
+            "attainment_percent",
+            "hit_count",
+            "hit_rate",
+            "all_positive_sections_hit_count",
+            "all_positive_sections_hit_rate",
+            "date_range",
+            "recent_date_range"
+        ):
+            self.assertIsNone(result[field])
+
+    def test_combined_goals_recent_window_and_history_counts(self):
+        rows = self.combined_goal_fixture()
+
+        rows.append(
+            self.make_mock(
+                6, (0, 0, 0, 0),
+                "2026-12-01", "Medium"
+            )
+        )
+
+        result = self.summarize_combined_goals(
+            list(reversed(rows)),
+            self.combined_goal_profiles()
+        )
+
+        self.assertEqual(result["count"], 6)
+        self.assertEqual(result["recent_count"], 5)
+
+        self.assertEqual(
+            result["date_range"],
+            ("2026-12-01", "2026-12-05")
+        )
+
+        self.assertEqual(
+            result["recent_date_range"],
+            ("2026-12-01", "2026-12-05")
+        )
+
+        self.assertEqual(result["recent_positive_score_total"], 450)
+        self.assertEqual(result["recent_positive_target_total"], 565)
+
+        self.assertAlmostEqual(
+            result["attainment_percent"],
+            100 * 450 / 565
+        )
+
+        self.assertEqual(result["coverage"]["fallback"], 2)
+        self.assertEqual(result["recent_coverage"]["fallback"], 2)
+
+        self.assertEqual(result["hit_count"], 2)
+
+        self.assertAlmostEqual(
+            result["hit_rate"],
+            100 * 2 / 6
+        )
+
+    def test_combined_goals_hit_rate_eligible_history(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        del profiles["General"]
+
+        result = self.summarize_combined_goals(rows, profiles)
+
+        self.assertEqual(result["coverage"]["positive"], 4)
+        self.assertEqual(result["hit_count"], 2)
+        self.assertIsNone(result["hit_rate"])
+        self.assertIsNone(result["all_positive_sections_hit_rate"])
+
+        rows.append(
+            self.make_mock(
+                6, (0, 0, 0, 0),
+                "2026-12-06", "Hard"
+            )
+        )
+
+        result = self.summarize_combined_goals(rows, profiles)
+
+        self.assertEqual(result["coverage"]["positive"], 5)
+        self.assertEqual(result["recent_coverage"]["positive"], 4)
+
+        self.assertEqual(result["hit_rate"], 40)
+
+        self.assertEqual(
+            result["all_positive_sections_hit_rate"],
+            40
+        )
+
+    def test_combined_goals_general_compatibility(self):
+        rows = self.worked_fixture()
+
+        goal = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        legacy = self.summarize_goals(rows, goal)
+
+        result = self.summarize_combined_goals(
+            rows, {"General": goal}
+        )
+
+        for field in (
+            "recent_mean",
+            "signed_gap",
+            "improvement_needed",
+            "attainment_percent",
+            "hit_count",
+            "hit_rate",
+            "all_positive_sections_hit_count",
+            "all_positive_sections_hit_rate"
+        ):
+            self.assertAlmostEqual(
+                result[field],
+                legacy[field]
+            )
+
+        self.assertEqual(
+            result["recent_goal_mean"],
+            legacy["goal_total"]
+        )
+
+    def test_combined_goals_reject_invalid_input(self):
+        rows = self.combined_goal_fixture()
+
+        for mocks, profiles in (
+            (
+                [rows[0], rows[0]],
+                self.combined_goal_profiles()
+            ),
+            (
+                rows,
+                {
+                    "Hard": dict(
+                        self.make_goals(),
+                        goal_scope="Easy"
+                    )
+                }
+            ),
+            ([], {"Extreme": None}),
+            ([], None),
+            (
+                rows,
+                {
+                    "Easy": dict(
+                        self.make_goals((61, 10, 35, 35)),
+                        goal_scope="Easy"
+                    )
+                }
+            )
+        ):
+            with self.subTest(mocks=mocks, profiles=profiles):
+                with self.assertRaises(ValueError):
+                    self.summarize_combined_goals(mocks, profiles)
+
+    def test_combined_goals_no_mutation_or_cached_goals(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        before_rows = deepcopy(rows)
+        before_profiles = deepcopy(profiles)
+
+        first = self.summarize_combined_goals(rows, profiles)
+
+        self.assertEqual(rows, before_rows)
+        self.assertEqual(profiles, before_profiles)
+
+        profiles["Hard"] = dict(
+            profiles["Hard"],
+            id=2,
+            lr_target=42
+        )
+
+        second = self.summarize_combined_goals(rows, profiles)
+
+        self.assertEqual(
+            first["recent_positive_target_total"], 585
+        )
+
+        self.assertEqual(
+            second["recent_positive_target_total"], 589
+        )
+
+        self.assertEqual(
+            first["recent_mean"],
+            second["recent_mean"]
+        )
+
+        self.assertEqual(rows, before_rows)
+
+    def test_combined_goals_zero_scores_and_section_hit_difference(self):
+        profiles = {
+            "General": dict(
+                self.make_goals((45, 0, 30, 32)),
+                goal_scope="General"
+            )
+        }
+
+        rows = [
+            self.make_mock(1, (0, 0, 0, 0)),
+            self.make_mock(2, (50, 10, 20, 32))
+        ]
+
+        result = self.summarize_combined_goals(rows, profiles)
+
+        self.assertTrue(result["recent_provisional"])
+        self.assertEqual(result["coverage"]["positive"], 2)
+
+        self.assertEqual(result["recent_positive_score_total"], 112)
+        self.assertEqual(result["recent_positive_target_total"], 214)
+
+        self.assertEqual(result["hit_count"], 1)
+
+        self.assertEqual(
+            result["all_positive_sections_hit_count"], 0
+        )
+
+        self.assertAlmostEqual(
+            result["attainment_percent"],
+            100 * 112 / 214
+        )
+
+        self.assertEqual(result["improvement_needed"], 51)
+
+    def summarize_combined_sections(self, rows, profiles):
+        return combined_section_summary(
+            rows,
+            profiles,
+            pattern=self.pattern,
+            defaults=self.defaults
+        )
+
+    def test_combined_sections_mixed_difficulty(self):
+        result = self.summarize_combined_sections(
+            self.combined_goal_fixture(),
+            self.combined_goal_profiles()
+        )
+
+        self.assertEqual(result["count"], 5)
+        self.assertEqual(result["recent_count"], 5)
+        self.assertFalse(result["recent_provisional"])
+
+        self.assertEqual(result["strengths"], ["AR"])
+        self.assertEqual(result["weaknesses"], ["QA"])
+        self.assertEqual(result["priorities"], ["LR", "QA"])
+
+        self.assertAlmostEqual(
+            result["total_section_deficit"], 1.6
+        )
+
+        for section, maximum, score, target, hits in (
+            ("LR", 60, 230, 235, 2),
+            ("AR", 10, 43, 42, 4),
+            ("QA", 40, 149, 152, 2),
+            ("VARC", 40, 156, 156, 4)
+        ):
+            with self.subTest(section=section):
+
+                item = result["sections"][section]
+
+                self.assertEqual(item["maximum_marks"], maximum)
+
+                self.assertAlmostEqual(
+                    item["recent_mean"], score / 5
+                )
+
+                self.assertAlmostEqual(
+                    item["history_mean"], score / 5
+                )
+
+                self.assertAlmostEqual(
+                    item["percent_maximum"],
+                    100 * score / (5 * maximum)
+                )
+
+                self.assertAlmostEqual(
+                    item["recent_goal_mean"], target / 5
+                )
+
+                self.assertAlmostEqual(
+                    item["recent_goal_raw_mean"], score / 5
+                )
+
+                self.assertAlmostEqual(
+                    item["signed_gap"], (score - target) / 5
+                )
+
+                self.assertEqual(
+                    item["recent_positive_score_total"], score
+                )
+
+                self.assertEqual(
+                    item["recent_positive_target_total"], target
+                )
+
+                self.assertAlmostEqual(
+                    item["goal_attainment_percent"],
+                    100 * score / target
+                )
+
+                self.assertAlmostEqual(
+                    item["deficit"],
+                    max(0, target - score) / 5
+                )
+
+                self.assertAlmostEqual(
+                    item["deficit_percent_maximum"],
+                    100 * item["deficit"] / maximum
+                )
+
+                self.assertEqual(item["hit_count"], hits)
+                self.assertEqual(item["hit_rate"], 100 * hits / 5)
+
+                self.assertEqual(item["coverage"], {
+                    "defined": 5,
+                    "positive": 5,
+                    "zero": 0,
+                    "missing": 0,
+                    "fallback": 1
+                })
+
+                self.assertEqual(
+                    item["coverage"],
+                    item["recent_coverage"]
+                )
+
+    def test_combined_sections_missing_and_partial_zero_targets(self):
+        profiles = self.combined_goal_profiles()
+
+        del profiles["General"]
+
+        profiles["Easy"] = dict(
+            profiles["Easy"],
+            lr_target=0
+        )
+
+        rows = self.combined_goal_fixture()
+
+        result = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        lr = result["sections"]["LR"]
+        qa = result["sections"]["QA"]
+
+        self.assertEqual(lr["coverage"], {
+            "defined": 4,
+            "positive": 2,
+            "zero": 2,
+            "missing": 1,
+            "fallback": 0
+        })
+
+        self.assertEqual(qa["coverage"]["positive"], 4)
+        self.assertEqual(qa["coverage"]["zero"], 0)
+
+        self.assertEqual(lr["recent_mean"], 46)
+        self.assertEqual(lr["recent_goal_raw_mean"], 46.5)
+        self.assertEqual(lr["recent_goal_mean"], 20)
+        self.assertEqual(lr["signed_gap"], 26.5)
+
+        self.assertEqual(
+            lr["recent_positive_score_total"], 80
+        )
+
+        self.assertEqual(
+            lr["recent_positive_target_total"], 80
+        )
+
+        self.assertEqual(lr["goal_attainment_percent"], 100)
+        self.assertEqual(lr["hit_count"], 1)
+        self.assertIsNone(lr["hit_rate"])
+
+        # The zero-target Easy result must not hide
+        # the Hard LR shortfall.
+
+        result = self.summarize_combined_sections(
+            rows[:3],
+            profiles
+        )
+
+        lr = result["sections"]["LR"]
+
+        self.assertEqual(lr["signed_gap"], 24)
+        self.assertEqual(lr["deficit"], 2)
+        self.assertEqual(lr["goal_attainment_percent"], 95)
+
+    def test_combined_sections_zero_targets_and_fallback(self):
+        profiles = {
+            "General": dict(
+                self.make_goals((0, 0, 0, 0)),
+                goal_scope="General"
+            )
+        }
+
+        result = self.summarize_combined_sections(
+            self.combined_goal_fixture(),
+            profiles
+        )
+
+        self.assertEqual(result["priorities"], [])
+        self.assertIsNone(result["total_section_deficit"])
+
+        for item in result["sections"].values():
+
+            self.assertEqual(item["coverage"], {
+                "defined": 5,
+                "positive": 0,
+                "zero": 5,
+                "missing": 0,
+                "fallback": 5
+            })
+
+            self.assertEqual(item["recent_goal_mean"], 0)
+
+            self.assertEqual(
+                item["signed_gap"],
+                item["recent_mean"]
+            )
+
+            self.assertEqual(
+                item["recent_positive_score_total"], 0
+            )
+
+            self.assertEqual(
+                item["recent_positive_target_total"], 0
+            )
+
+            for field in (
+                "deficit",
+                "deficit_percent_maximum",
+                "goal_attainment_percent",
+                "hit_count",
+                "hit_rate"
+            ):
+                self.assertIsNone(item[field])
+
+    def test_combined_sections_missing_goals_and_empty_history(self):
+        for rows, profiles in (
+            (self.combined_goal_fixture(), {}),
+            ([], {}),
+            ([], self.combined_goal_profiles())
+        ):
+            with self.subTest(
+                count=len(rows),
+                profiles=profiles
+            ):
+                result = self.summarize_combined_sections(
+                    rows, profiles
+                )
+
+                self.assertEqual(result["count"], len(rows))
+                self.assertEqual(result["recent_count"], len(rows))
+                self.assertEqual(result["priorities"], [])
+                self.assertIsNone(result["total_section_deficit"])
+
+                for item in result["sections"].values():
+
+                    self.assertEqual(
+                        item["coverage"]["missing"], len(rows)
+                    )
+
+                    self.assertEqual(
+                        item["coverage"]["positive"], 0
+                    )
+
+                    self.assertEqual(
+                        item["coverage"]["defined"], 0
+                    )
+
+                    for field in (
+                        "recent_goal_mean",
+                        "recent_goal_raw_mean",
+                        "signed_gap",
+                        "deficit",
+                        "deficit_percent_maximum",
+                        "goal_attainment_percent",
+                        "hit_count",
+                        "hit_rate"
+                    ):
+                        self.assertIsNone(item[field])
+
+                    if not rows:
+                        self.assertIsNone(item["recent_mean"])
+                        self.assertIsNone(item["percent_maximum"])
+
+                if not rows:
+                    self.assertIsNone(result["date_range"])
+                    self.assertIsNone(result["recent_date_range"])
+                    self.assertEqual(result["strengths"], [])
+                    self.assertEqual(result["weaknesses"], [])
+
+    def test_combined_sections_hit_rate_uses_section_eligible_count(self):
+        profiles = self.combined_goal_profiles()
+
+        profiles["Easy"] = dict(
+            profiles["Easy"],
+            lr_target=0
+        )
+
+        rows = self.combined_goal_fixture()
+
+        rows += [
+            self.make_mock(
+                6, (0, 0, 0, 0),
+                "2026-12-06", "Hard"
+            ),
+            self.make_mock(
+                7, (60, 10, 40, 40),
+                "2026-12-07", "Hard"
+            ),
+            self.make_mock(
+                8, (60, 10, 40, 40),
+                "2026-12-08", "Hard"
+            )
+        ]
+
+        result = self.summarize_combined_sections(
+            rows[:6], profiles
+        )
+
+        self.assertEqual(
+            result["sections"]["LR"]["coverage"]["positive"], 4
+        )
+
+        self.assertIsNone(
+            result["sections"]["LR"]["hit_rate"]
+        )
+
+        self.assertEqual(
+            result["sections"]["QA"]["coverage"]["positive"], 6
+        )
+
+        self.assertAlmostEqual(
+            result["sections"]["QA"]["hit_rate"],
+            100 * 2 / 6
+        )
+
+        result = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        lr = result["sections"]["LR"]
+
+        self.assertEqual(lr["coverage"]["positive"], 6)
+        self.assertEqual(lr["recent_coverage"]["positive"], 4)
+        self.assertEqual(lr["hit_count"], 3)
+        self.assertEqual(lr["hit_rate"], 50)
+
+    def test_combined_sections_recent_window_chronology(self):
+        rows = self.combined_goal_fixture()
+
+        rows.append(
+            self.make_mock(
+                6, (0, 0, 0, 0),
+                "2026-12-01", "Medium"
+            )
+        )
+
+        result = self.summarize_combined_sections(
+            list(reversed(rows)),
+            self.combined_goal_profiles()
+        )
+
+        lr = result["sections"]["LR"]
+
+        self.assertEqual(result["count"], 6)
+        self.assertEqual(result["recent_count"], 5)
+
+        self.assertEqual(
+            result["recent_date_range"],
+            ("2026-12-01", "2026-12-05")
+        )
+
+        self.assertEqual(
+            lr["recent_positive_score_total"], 180
+        )
+
+        self.assertEqual(
+            lr["recent_positive_target_total"], 225
+        )
+
+        self.assertEqual(lr["recent_mean"], 36)
+        self.assertEqual(lr["best"], 56)
+        self.assertEqual(lr["worst"], 0)
+        self.assertEqual(lr["coverage"]["fallback"], 2)
+        self.assertEqual(lr["recent_coverage"]["fallback"], 2)
+
+    def test_combined_sections_preserves_raw_and_legacy_metrics(self):
+        rows = self.worked_fixture()
+
+        goal = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        legacy = self.summarize_sections(rows, goal)
+
+        result = self.summarize_combined_sections(
+            rows,
+            {"General": goal}
+        )
+
+        for field in (
+            "count",
+            "recent_count",
+            "recent_provisional",
+            "date_range",
+            "recent_date_range",
+            "strengths",
+            "weaknesses",
+            "priorities"
+        ):
+            self.assertEqual(
+                result[field],
+                legacy[field]
+            )
+
+        self.assertAlmostEqual(
+            result["total_section_deficit"],
+            legacy["total_section_deficit"]
+        )
+
+        for section, item in result["sections"].items():
+
+            original = legacy["sections"][section]
+
+            self.assertEqual(
+                item["recent_goal_mean"],
+                original["target"]
+            )
+
+            for field in (
+                "maximum_marks",
+                "recent_mean",
+                "history_mean",
+                "percent_maximum",
+                "goal_attainment_percent",
+                "deficit",
+                "deficit_percent_maximum",
+                "hit_count",
+                "hit_rate",
+                "best",
+                "worst"
+            ):
+                self.assertAlmostEqual(
+                    item[field],
+                    original[field]
+                )
+
+    def test_combined_sections_priority_ties_and_zero_scores(self):
+        profiles = {
+            "General": dict(
+                self.make_goals((5, 5, 0, 5)),
+                goal_scope="General"
+            )
+        }
+
+        rows = [
+            self.make_mock(1, (0, 0, 0, 0))
+        ]
+
+        result = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        self.assertTrue(result["recent_provisional"])
+
+        self.assertEqual(
+            result["priorities"],
+            ["LR", "AR", "VARC"]
+        )
+
+        self.assertEqual(result["total_section_deficit"], 15)
+        self.assertEqual(result["strengths"], [])
+        self.assertEqual(result["weaknesses"], [])
+
+        for section in ("LR", "AR", "VARC"):
+
+            item = result["sections"][section]
+
+            self.assertEqual(item["deficit"], 5)
+            self.assertEqual(item["goal_attainment_percent"], 0)
+            self.assertEqual(item["hit_count"], 0)
+            self.assertIsNone(item["hit_rate"])
+
+        self.assertIsNone(
+            result["sections"]["QA"]["deficit"]
+        )
+
+        rows.append(
+            self.make_mock(2, (60, 10, 0, 40))
+        )
+
+        met = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        self.assertEqual(met["total_section_deficit"], 0)
+        self.assertEqual(met["priorities"], [])
+
+        self.assertGreater(
+            met["sections"]["LR"]["goal_attainment_percent"],
+            100
+        )
+
+    def test_combined_sections_reject_invalid_records_and_profiles(self):
+        rows = self.combined_goal_fixture()
+
+        for mocks, profiles in (
+            (
+                [rows[0], rows[0]],
+                self.combined_goal_profiles()
+            ),
+            ([], None),
+            ([], {"Extreme": None}),
+            (
+                rows,
+                {
+                    "Hard": dict(
+                        self.make_goals(),
+                        goal_scope="Easy"
+                    )
+                }
+            ),
+            (
+                rows,
+                {
+                    "Easy": dict(
+                        self.make_goals((61, 10, 35, 35)),
+                        goal_scope="Easy"
+                    )
+                }
+            )
+        ):
+            with self.subTest(
+                mocks=mocks,
+                profiles=profiles
+            ):
+                with self.assertRaises(ValueError):
+                    self.summarize_combined_sections(
+                        mocks, profiles
+                    )
+
+    def test_combined_sections_recalculates_without_mutation(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        before_rows = deepcopy(rows)
+        before_profiles = deepcopy(profiles)
+
+        first = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        self.assertEqual(rows, before_rows)
+        self.assertEqual(profiles, before_profiles)
+
+        profiles["Hard"] = dict(
+            profiles["Hard"],
+            id=2,
+            lr_target=42
+        )
+
+        second = self.summarize_combined_sections(
+            rows, profiles
+        )
+
+        self.assertEqual(
+            first["sections"]["LR"]["recent_positive_target_total"],
+            235
+        )
+
+        self.assertEqual(
+            second["sections"]["LR"]["recent_positive_target_total"],
+            239
+        )
+
+        self.assertEqual(
+            first["sections"]["LR"]["recent_mean"],
+            second["sections"]["LR"]["recent_mean"]
+        )
+
+        self.assertEqual(
+            first["sections"]["QA"],
+            second["sections"]["QA"]
+        )
+
+        self.assertEqual(rows, before_rows)
+
+    def compare_profile_mocks(self, rows, profiles):
+        return compare_mocks_with_profiles(
+            rows,
+            profiles,
+            pattern=self.pattern
+        )
+
+    def test_profile_comparison_mixed_difficulty(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        result = self.compare_profile_mocks(
+            [rows[4], rows[0]],
+            profiles
+        )
+
+        self.assertEqual(result["mock_a"]["id"], 1)
+        self.assertEqual(result["mock_b"]["id"], 5)
+        self.assertEqual(result["mock_a"]["total"], 128)
+        self.assertEqual(result["mock_b"]["total"], 105)
+        self.assertEqual(result["max_total"], 150)
+        self.assertEqual(result["total_change"], -23)
+
+        self.assertAlmostEqual(
+            result["percentage_point_change"],
+            -100 * 23 / 150
+        )
+
+        self.assertEqual(result["a_goals"], profiles["Easy"])
+        self.assertEqual(result["b_goals"], profiles["Hard"])
+
+        overall = result["overall_goal"]
+
+        self.assertEqual(overall["a_target"], 135)
+        self.assertEqual(overall["b_target"], 100)
+        self.assertEqual(overall["target_change"], -35)
+
+        self.assertEqual(overall["a_gap"], -7)
+        self.assertEqual(overall["b_gap"], 5)
+        self.assertEqual(overall["gap_change"], 12)
+
+        self.assertAlmostEqual(
+            overall["a_attainment_percent"],
+            100 * 128 / 135
+        )
+
+        self.assertEqual(
+            overall["b_attainment_percent"], 105
+        )
+
+        self.assertAlmostEqual(
+            overall["attainment_point_change"],
+            105 - 100 * 128 / 135
+        )
+
+        self.assertEqual(
+            list(result["sections"]),
+            ["LR", "AR", "QA", "VARC"]
+        )
+
+        for section, maximum, a, b, ta, tb in (
+            ("LR", 60, 50, 42, 55, 40),
+            ("AR", 10, 9, 8, 10, 7),
+            ("QA", 40, 34, 27, 35, 26),
+            ("VARC", 40, 35, 28, 35, 27)
+        ):
+            with self.subTest(section=section):
+
+                item = result["sections"][section]
+
+                self.assertEqual(item["maximum"], maximum)
+                self.assertEqual(item["a_marks"], a)
+                self.assertEqual(item["b_marks"], b)
+                self.assertEqual(item["change"], b - a)
+
+                self.assertAlmostEqual(
+                    item["percentage_point_change"],
+                    100 * (b - a) / maximum
+                )
+
+                self.assertEqual(item["a_target"], ta)
+                self.assertEqual(item["b_target"], tb)
+                self.assertEqual(item["target_change"], tb - ta)
+
+                self.assertEqual(item["a_gap"], a - ta)
+                self.assertEqual(item["b_gap"], b - tb)
+
+                self.assertEqual(
+                    item["gap_change"],
+                    (b - tb) - (a - ta)
+                )
+
+                self.assertAlmostEqual(
+                    item["a_attainment_percent"],
+                    100 * a / ta
+                )
+
+                self.assertAlmostEqual(
+                    item["b_attainment_percent"],
+                    100 * b / tb
+                )
+
+                self.assertAlmostEqual(
+                    item["attainment_point_change"],
+                    100 * b / tb - 100 * a / ta
+                )
+
+    def test_profile_comparison_general_fallback(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        result = self.compare_profile_mocks(
+            [rows[0], rows[1]],
+            profiles
+        )
+
+        self.assertEqual(
+            result["a_goals"]["goal_scope"], "Easy"
+        )
+
+        self.assertEqual(
+            result["b_goals"]["goal_scope"], "General"
+        )
+
+        self.assertEqual(
+            result["overall_goal"]["b_target"], 115
+        )
+
+        self.assertEqual(
+            result["overall_goal"]["b_gap"], -5
+        )
+
+        self.assertEqual(
+            result["sections"]["QA"]["b_target"], 30
+        )
+
+        self.assertEqual(
+            result["sections"]["QA"]["b_gap"], -3
+        )
+
+        profiles["Medium"] = dict(
+            self.make_goals((44, 8, 27, 31)),
+            goal_scope="Medium"
+        )
+
+        specific = self.compare_profile_mocks(
+            [rows[0], rows[1]],
+            profiles
+        )
+
+        self.assertEqual(
+            specific["b_goals"]["goal_scope"], "Medium"
+        )
+
+        self.assertEqual(
+            specific["overall_goal"]["b_target"], 110
+        )
+
+        self.assertEqual(
+            specific["overall_goal"]["b_attainment_percent"], 100
+        )
+
+        self.assertEqual(
+            specific["total_change"],
+            result["total_change"]
+        )
+
+    def test_profile_comparison_missing_goals(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        del profiles["General"]
+
+        result = self.compare_profile_mocks(
+            [rows[0], rows[1]],
+            profiles
+        )
+
+        self.assertEqual(
+            result["a_goals"]["goal_scope"], "Easy"
+        )
+
+        self.assertIsNone(result["b_goals"])
+        self.assertEqual(result["total_change"], -18)
+
+        for item in (
+            result["overall_goal"],
+            *result["sections"].values()
+        ):
+            self.assertIsNotNone(item["a_target"])
+            self.assertIsNotNone(item["a_gap"])
+            self.assertIsNotNone(item["a_attainment_percent"])
+
+            for field in (
+                "b_target",
+                "b_gap",
+                "b_attainment_percent",
+                "target_change",
+                "gap_change",
+                "attainment_point_change"
+            ):
+                self.assertIsNone(item[field])
+
+        unavailable = self.compare_profile_mocks(
+            [rows[0], rows[1]],
+            {}
+        )
+
+        self.assertIsNone(unavailable["a_goals"])
+        self.assertIsNone(unavailable["b_goals"])
+        self.assertEqual(unavailable["total_change"], -18)
+
+        self.assertTrue(
+            all(
+                value is None
+                for value in unavailable["overall_goal"].values()
+            )
+        )
+
+    def test_profile_comparison_zero_total_targets(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        profiles["Easy"] = dict(
+            profiles["Easy"],
+            lr_target=0,
+            ar_target=0,
+            qa_target=0,
+            varc_target=0
+        )
+
+        result = self.compare_profile_mocks(
+            [rows[0], rows[4]],
+            profiles
+        )
+
+        overall = result["overall_goal"]
+
+        self.assertEqual(
+            result["a_goals"]["goal_scope"], "Easy"
+        )
+
+        self.assertEqual(overall["a_target"], 0)
+        self.assertEqual(overall["a_gap"], 128)
+        self.assertIsNone(overall["a_attainment_percent"])
+
+        self.assertEqual(overall["b_target"], 100)
+        self.assertEqual(overall["target_change"], 100)
+        self.assertEqual(overall["gap_change"], -123)
+
+        self.assertIsNone(
+            overall["attainment_point_change"]
+        )
+
+        for section in result["sections"].values():
+
+            self.assertEqual(section["a_target"], 0)
+
+            self.assertEqual(
+                section["a_gap"],
+                section["a_marks"]
+            )
+
+            self.assertIsNone(
+                section["a_attainment_percent"]
+            )
+
+            self.assertIsNone(
+                section["attainment_point_change"]
+            )
+
+        zero = {
+            "General": dict(
+                self.make_goals((0, 0, 0, 0)),
+                goal_scope="General"
+            )
+        }
+
+        both = self.compare_profile_mocks(
+            [rows[0], rows[4]],
+            zero
+        )
+
+        self.assertEqual(
+            both["overall_goal"]["target_change"], 0
+        )
+
+        self.assertEqual(
+            both["overall_goal"]["gap_change"], -23
+        )
+
+        self.assertIsNone(
+            both["overall_goal"]["attainment_point_change"]
+        )
+
+    def test_profile_comparison_partial_zero_sections(self):
+        rows = self.combined_goal_fixture()
+        profiles = self.combined_goal_profiles()
+
+        profiles["Hard"] = dict(
+            profiles["Hard"],
+            qa_target=0
+        )
+
+        result = self.compare_profile_mocks(
+            [rows[0], rows[4]],
+            profiles
+        )
+
+        qa = result["sections"]["QA"]
+        lr = result["sections"]["LR"]
+
+        self.assertEqual(qa["a_target"], 35)
+        self.assertEqual(qa["b_target"], 0)
+        self.assertEqual(qa["b_gap"], 27)
+        self.assertEqual(qa["gap_change"], 28)
+
+        self.assertIsNone(qa["b_attainment_percent"])
+        self.assertIsNone(qa["attainment_point_change"])
+
+        self.assertAlmostEqual(
+            lr["attainment_point_change"],
+            105 - 100 * 50 / 55
+        )
+
+        self.assertEqual(
+            result["overall_goal"]["b_target"], 74
+        )
+
+        self.assertAlmostEqual(
+            result["overall_goal"]["b_attainment_percent"],
+            100 * 105 / 74
+        )
+
+    def test_profile_comparison_chronological_date_and_id_order(self):
+        profiles = self.combined_goal_profiles()
+
+        first = self.make_mock(
+            9, (0, 0, 0, 0),
+            "2026-12-01", "Easy"
+        )
+
+        second = self.make_mock(
+            2, (60, 10, 40, 40),
+            "2026-12-02", "Hard"
+        )
+
+        result = self.compare_profile_mocks(
+            [second, first],
+            profiles
+        )
+
+        self.assertEqual(result["mock_a"]["id"], 9)
+        self.assertEqual(result["mock_b"]["id"], 2)
+
+        self.assertEqual(result["total_change"], 150)
+        self.assertEqual(result["percentage_point_change"], 100)
+
+        self.assertEqual(
+            result["overall_goal"]["a_attainment_percent"], 0
+        )
+
+        self.assertEqual(
+            result["overall_goal"]["b_attainment_percent"], 150
+        )
+
+        first["test_date"] = second["test_date"]
+
+        result = self.compare_profile_mocks(
+            [first, second],
+            profiles
+        )
+
+        self.assertEqual(result["mock_a"]["id"], 2)
+        self.assertEqual(result["mock_b"]["id"], 9)
+
+        self.assertEqual(result["total_change"], -150)
+        self.assertEqual(result["percentage_point_change"], -100)
+
+        self.assertEqual(
+            result["overall_goal"]["attainment_point_change"],
+            -150
+        )
+
+    def test_profile_comparison_same_difficulty_and_legacy_compatibility(self):
+        rows = [
+            self.make_mock(1, (45, 8, 30, 32)),
+            self.make_mock(2, (45, 8, 31, 32))
+        ]
+
+        general = dict(
+            self.make_goals(),
+            goal_scope="General"
+        )
+
+        original = compare_mocks(
+            rows,
+            general,
+            pattern=self.pattern
+        )
+
+        result = self.compare_profile_mocks(
+            rows,
+            {"General": general}
+        )
+
+        for field in (
+            "mock_a",
+            "mock_b",
+            "max_total",
+            "total_change",
+            "percentage_point_change"
+        ):
+            self.assertEqual(
+                result[field],
+                original[field]
+            )
+
+        overall = result["overall_goal"]
+
+        self.assertEqual(
+            overall["a_target"],
+            original["goal_total"]
+        )
+
+        self.assertEqual(
+            overall["b_target"],
+            original["goal_total"]
+        )
+
+        self.assertEqual(
+            overall["a_gap"],
+            original["a_goal_gap"]
+        )
+
+        self.assertEqual(
+            overall["b_gap"],
+            original["b_goal_gap"]
+        )
+
+        self.assertEqual(overall["target_change"], 0)
+
+        self.assertEqual(
+            overall["gap_change"],
+            result["total_change"]
+        )
+
+        for section, item in result["sections"].items():
+
+            legacy = original["sections"][section]
+
+            for field in (
+                "maximum",
+                "a_marks",
+                "b_marks",
+                "change",
+                "a_gap",
+                "b_gap"
+            ):
+                self.assertEqual(
+                    item[field],
+                    legacy[field]
+                )
+
+            self.assertEqual(
+                item["a_target"],
+                legacy["target"]
+            )
+
+            self.assertEqual(
+                item["b_target"],
+                legacy["target"]
+            )
+
+        same = dict(
+            general,
+            goal_scope="Medium"
+        )
+
+        specific = self.compare_profile_mocks(
+            rows,
+            {"Medium": same}
+        )
+
+        self.assertEqual(
+            specific["overall_goal"],
+            overall
+        )
+
+        self.assertEqual(
+            specific["sections"],
+            result["sections"]
+        )
+
+    def test_profile_comparison_identical_zero_scores(self):
+        rows = [
+            self.make_mock(
+                1, (0, 0, 0, 0),
+                difficulty="Hard"
+            ),
+            self.make_mock(
+                2, (0, 0, 0, 0),
+                difficulty="Hard"
+            )
+        ]
+
+        result = self.compare_profile_mocks(
+            rows,
+            self.combined_goal_profiles()
+        )
+
+        self.assertEqual(result["total_change"], 0)
+        self.assertEqual(result["percentage_point_change"], 0)
+
+        for item in (
+            result["overall_goal"],
+            *result["sections"].values()
+        ):
+            self.assertEqual(item["a_attainment_percent"], 0)
+            self.assertEqual(item["b_attainment_percent"], 0)
+            self.assertEqual(item["attainment_point_change"], 0)
+            self.assertEqual(item["gap_change"], 0)
+
+    def test_profile_comparison_invalid_records_and_profiles(self):
+        rows = self.combined_goal_fixture()
+
+        valid = [rows[0], rows[4]]
+        profiles = self.combined_goal_profiles()
+
+        for mocks, goals in (
+            ([], profiles),
+            ([rows[0]], profiles),
+            (rows, profiles),
+            ([rows[0], rows[0]], profiles),
+
+            (
+                [rows[0], dict(rows[4], qa_marks=41)],
+                profiles
+            ),
+            (
+                [rows[0], dict(rows[4], pattern_id="old-pattern")],
+                profiles
+            ),
+            (
+                [rows[0], dict(rows[4], difficulty="Extreme")],
+                profiles
+            ),
+
+            (valid, None),
+            (valid, {"Extreme": None}),
+
+            (
+                valid,
+                {"Hard": dict(profiles["Easy"])}
+            ),
+            (
+                valid,
+                {
+                    "Easy": dict(
+                        profiles["Easy"],
+                        lr_target=61
+                    )
+                }
+            )
+        ):
+            with self.subTest(
+                mocks=mocks,
+                profiles=goals
+            ):
+                with self.assertRaises(ValueError):
+                    self.compare_profile_mocks(
+                        mocks,
+                        goals
+                    )
+
+    def test_profile_comparison_recalculates_without_mutation(self):
+        fixture = self.combined_goal_fixture()
+
+        rows = [fixture[0], fixture[4]]
+        profiles = self.combined_goal_profiles()
+
+        before_rows = deepcopy(rows)
+        before_profiles = deepcopy(profiles)
+
+        first = self.compare_profile_mocks(
+            rows,
+            profiles
+        )
+
+        self.assertEqual(rows, before_rows)
+        self.assertEqual(profiles, before_profiles)
+
+        profiles["Hard"] = dict(
+            profiles["Hard"],
+            id=2,
+            lr_target=42
+        )
+
+        second = self.compare_profile_mocks(
+            rows,
+            profiles
+        )
+
+        self.assertEqual(
+            first["overall_goal"]["b_target"], 100
+        )
+
+        self.assertEqual(
+            second["overall_goal"]["b_target"], 102
+        )
+
+        self.assertEqual(first["b_goals"]["id"], 1)
+        self.assertEqual(second["b_goals"]["id"], 2)
+
+        self.assertEqual(
+            first["total_change"],
+            second["total_change"]
+        )
+
+        self.assertEqual(
+            first["sections"]["QA"],
+            second["sections"]["QA"]
+        )
+
+        second["b_goals"]["lr_target"] = 0
+        second["mock_b"]["lr_marks"] = 0
+
+        self.assertEqual(
+            profiles["Hard"]["lr_target"], 42
+        )
+
+        self.assertEqual(rows, before_rows)

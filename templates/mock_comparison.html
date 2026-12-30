@@ -1,0 +1,224 @@
+{% macro signed(value) -%}
+    {%- if value is none -%}—
+    {%- elif value > 0 -%}+{{ value }}
+    {%- else -%}{{ value }}
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro target(value, maximum=none) -%}
+    {%- if value is none -%}—
+    {%- elif maximum is none -%}{{ value }}
+    {%- else -%}{{ value }}/{{ maximum }}
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro percent(value) -%}
+    {%- if value is none -%}—
+    {%- else -%}{{ "%.2f%%"|format(value) }}
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro pp(value) -%}
+    {%- if value is none -%}—
+    {%- elif value > 0 -%}{{ "%+.2f"|format(value) }} pp
+    {%- else -%}{{ "%.2f"|format(value) }} pp
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro scope(goal) -%}
+    {%- if goal is none -%}—
+    {%- elif goal.goal_scope == "General" -%}General fallback
+    {%- else -%}{{ goal.goal_scope }}
+    {%- endif -%}
+{%- endmacro %}
+
+{% set overall = comparison.overall_goal %}
+
+<section class="panel" aria-labelledby="comparison-heading">
+
+    <div class="history-toolbar">
+
+        <div>
+
+            <h2 id="comparison-heading">Mock comparison</h2>
+
+            <p class="muted">
+                A is the earlier result; B is the later result.
+                Same-day tests are ordered by record ID.
+                Raw scores are not adjusted for difficulty or institute.
+                Goal metrics use each mock's current applicable profile.
+            </p>
+
+        </div>
+
+        <a class="button-secondary"
+           href="{{ comparison_back_url }}">
+            Close comparison
+        </a>
+
+    </div>
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Two-mock comparison table"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Metric</th>
+                    <th scope="col">Mock A · #{{ comparison.mock_a.id }}</th>
+                    <th scope="col">Mock B · #{{ comparison.mock_b.id }}</th>
+                    <th scope="col">Change (B − A)</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                <tr>
+                    <th scope="row">Mock name</th>
+                    <td id="comparison-a-name">{{ comparison.mock_a.mock_name }}</td>
+                    <td id="comparison-b-name">{{ comparison.mock_b.mock_name }}</td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Date</th>
+                    <td>{{ comparison.mock_a.test_date }}</td>
+                    <td>{{ comparison.mock_b.test_date }}</td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Institute</th>
+                    <td>{{ comparison.mock_a.institute_name }}</td>
+                    <td>{{ comparison.mock_b.institute_name }}</td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Difficulty</th>
+                    <td>{{ comparison.mock_a.difficulty }}</td>
+                    <td>{{ comparison.mock_b.difficulty }}</td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Goal profile</th>
+                    <td id="comparison-a-goal-scope">{{ scope(comparison.a_goals) }}</td>
+                    <td id="comparison-b-goal-scope">{{ scope(comparison.b_goals) }}</td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Total</th>
+                    <td id="comparison-a-total">{{ comparison.mock_a.total }}/{{ comparison.max_total }}</td>
+                    <td id="comparison-b-total">{{ comparison.mock_b.total }}/{{ comparison.max_total }}</td>
+                    <td id="comparison-total-change">{{ signed(comparison.total_change) }}</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Percentage of maximum</th>
+                    <td id="comparison-a-percent">{{ percent(comparison.mock_a.score_percent) }}</td>
+                    <td id="comparison-b-percent">{{ percent(comparison.mock_b.score_percent) }}</td>
+                    <td id="comparison-pp-change">{{ pp(comparison.percentage_point_change) }}</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Applicable target</th>
+                    <td id="comparison-a-target">{{ target(overall.a_target, comparison.max_total) }}</td>
+                    <td id="comparison-b-target">{{ target(overall.b_target, comparison.max_total) }}</td>
+                    <td id="comparison-target-change">{{ signed(overall.target_change) }}</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Goal gap (marks)</th>
+                    <td id="comparison-a-goal-gap">{{ signed(overall.a_gap) }}</td>
+                    <td id="comparison-b-goal-gap">{{ signed(overall.b_gap) }}</td>
+                    <td id="comparison-gap-change">{{ signed(overall.gap_change) }}</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Goal attainment</th>
+                    <td id="comparison-a-attainment">{{ percent(overall.a_attainment_percent) }}</td>
+                    <td id="comparison-b-attainment">{{ percent(overall.b_attainment_percent) }}</td>
+                    <td id="comparison-attainment-change">{{ pp(overall.attainment_point_change) }}</td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <h3 id="comparison-sections-heading">Section-wise comparison</h3>
+
+    <div class="table-scroll"
+         role="region"
+         aria-labelledby="comparison-sections-heading"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">Metric</th>
+                    <th scope="col">Mock A</th>
+                    <th scope="col">Mock B</th>
+                    <th scope="col">Change (B − A)</th>
+                </tr>
+            </thead>
+
+            {% for code, section in comparison.sections.items() %}
+
+                {% set key = code|lower %}
+
+                <tbody>
+
+                    <tr>
+                        <th scope="rowgroup" rowspan="4">{{ code }}</th>
+                        <th scope="row">Raw score</th>
+                        <td id="comparison-{{ key }}-a-score">{{ section.a_marks }}/{{ section.maximum }}</td>
+                        <td id="comparison-{{ key }}-b-score">{{ section.b_marks }}/{{ section.maximum }}</td>
+                        <td id="comparison-{{ key }}-change">{{ signed(section.change) }} ({{ pp(section.percentage_point_change) }})</td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">Applicable target</th>
+                        <td id="comparison-{{ key }}-a-target">{{ target(section.a_target) }}</td>
+                        <td id="comparison-{{ key }}-b-target">{{ target(section.b_target) }}</td>
+                        <td id="comparison-{{ key }}-target-change">{{ signed(section.target_change) }}</td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">Goal gap (marks)</th>
+                        <td id="comparison-{{ key }}-a-gap">{{ signed(section.a_gap) }}</td>
+                        <td id="comparison-{{ key }}-b-gap">{{ signed(section.b_gap) }}</td>
+                        <td id="comparison-{{ key }}-gap-change">{{ signed(section.gap_change) }}</td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">Goal attainment</th>
+                        <td id="comparison-{{ key }}-a-attainment">{{ percent(section.a_attainment_percent) }}</td>
+                        <td id="comparison-{{ key }}-b-attainment">{{ percent(section.b_attainment_percent) }}</td>
+                        <td id="comparison-{{ key }}-attainment-change">{{ pp(section.attainment_point_change) }}</td>
+                    </tr>
+
+                </tbody>
+
+            {% endfor %}
+
+        </table>
+
+    </div>
+
+    <p class="muted detail-gap-note">
+        Gap = raw marks − applicable target.
+        Attainment is raw marks as a percentage of a positive target.
+        pp = percentage points. A dash means unavailable.
+        The table shows the last submitted comparison.
+    </p>
+
+</section>

@@ -68,13 +68,15 @@
                  class="main-nav"
                  aria-label="Main navigation">
 
+                {% set active_endpoint = "mock_history" if request.endpoint in ("mock_detail", "edit_mock", "remove_mock") else request.endpoint %}
+
                 {% for endpoint, label in navigation %}
 
-                    <a class="nav-link{% if request.endpoint == endpoint %} is-active{% endif %}"
+                    <a class="nav-link{% if active_endpoint == endpoint %} is-active{% endif %}"
                        href="{{ url_for(endpoint) }}"
                        aria-label="{{ label }}"
                        title="{{ label }}"
-                       {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
+                       {% if active_endpoint == endpoint %}aria-current="page"{% endif %}>
 
                         <svg viewBox="0 0 24 24"
                              fill="none"
@@ -145,8 +147,8 @@
                 <h1>{{ page_title }}</h1>
 
                 <form class="theme-form"
-                      method="post"
-                      action="{{ url_for('settings_page') }}">
+                    method="post"
+                    action="{{ url_for('settings_page') }}">
 
                     <input type="hidden"
                            name="csrf_token"
@@ -154,7 +156,50 @@
 
                     <input type="hidden"
                            name="return_to"
-                           value="{{ request.endpoint }}">
+                           value="{{ 'mock_history' if request.endpoint in ('mock_detail', 'edit_mock', 'remove_mock') and record_mock_id is not defined else request.endpoint }}">
+
+                    {% if request.endpoint in ("mock_detail", "edit_mock") and record_mock_id is defined %}
+
+                        <input type="hidden"
+                               name="return_mock_id"
+                               value="{{ record_mock_id }}">
+
+                    {% elif request.endpoint == "goals_page" and goal_profile is defined and goal_profile != "General" %}
+
+                        <input type="hidden"
+                               name="return_goal_profile"
+                               value="{{ goal_profile }}">
+
+                    {% elif request.endpoint == "mock_history" %}
+
+                        {% for name in history_query_fields %}
+
+                            {% for value in request.args.getlist(name) %}
+
+                                <input type="hidden"
+                                       name="return_{{ name }}"
+                                       value="{{ value }}">
+
+                            {% endfor %}
+
+                        {% endfor %}
+
+                        {% if comparison is defined and comparison %}
+
+                            {% for record in (
+                                comparison.mock_a,
+                                comparison.mock_b
+                            ) %}
+
+                                <input type="hidden"
+                                       name="return_compare"
+                                       value="{{ record.id }}">
+
+                            {% endfor %}
+
+                        {% endif %}
+
+                    {% endif %}
 
                     <label class="visually-hidden" for="theme">
                         Application theme

@@ -1,11 +1,13 @@
 # MBA CET Mock Test Tracker — Project Plan
 
-**Version:** 1.0 (planning baseline)  
-**Target examination:** MAH MBA/MMS CET 2027  
-**Plan date:** 20 December 2026  
-**Project status:** Requirements, research, and design approved; implementation not started.
+**Version:** 1.1 (planning baseline and approved amendments).
+**Target examination:** MAH MBA/MMS CET 2027.
+**Plan date:** 20 December 2026.
+**Last updated:** 30 December 2026.
+**Project status:** Stages 1–6 and the approved Stage 6.7 extension are implemented and verified. Stage 7 — Dashboard is next.
 
 > This is the source of truth for building V1. Follow the confirmed scope, formulas, validation rules, page contracts, and acceptance criteria below. Do not introduce features or rewrite decisions without discussing the change. The supplied research snapshot is the evidence base; its external sources have not been independently reverified for this plan.
+> Sections 1–16 preserve the original planning baseline. Where goal-related requirements conflict with the approved difficulty-specific goal amendment, Section 17 takes precedence. All unrelated architectural decisions remain unchanged.
 
 ## Contents
 
@@ -25,6 +27,7 @@
 14. [Development roadmap](#14-development-roadmap)
 15. [Testing and acceptance](#15-testing-and-acceptance)
 16. [Risks, deferred features, and review gates](#16-risks-deferred-features-and-review-gates)
+17. [Approved amendment — Difficulty-specific goal profiles](#17-approved-amendment--difficulty-specific-goal-profiles)
 
 ---
 
@@ -928,10 +931,365 @@ Tests use synthetic fixtures and temporary databases, not the user's data. No ex
 
 Deferred explicitly: automatic difficulty equating, Z-scores or cohort percentiles, historical-goal toggle, 200-mark support, provider×difficulty matching, advanced slope/outlier/EMA metrics, time/accuracy tracking, topic tracking, remote sync, reports/export, and multi-user support. The research covers several of these as possibilities; none is required for V1. Revisit only with genuine evidence or a clear user requirement.
 
-### Final planning summary
+### Original planning summary (historical baseline)
+
+The following summary records the original planning state on 20 December 2026. Current implementation progress is recorded in the document header and the subsequent amendment.
 
 The user has approved the core requirements, 2027-only pattern, current targets with history, combined analysis, six UI pages, professional four-theme design, and standalone Windows distribution. The architecture, three tables, formulas, routes, backup policy, launcher details, and build sequence above are the proposed implementation baseline.
 
 This document consolidates planning, not working software. No code, database, installer or tests have been implemented yet. Research source URLs were preserved from the supplied archive, not independently reverified here. Packaging choices (PyInstaller, Inno Setup, Waitress), seven automatic backups, optional tray controller, preferred port, file paths and settings persistence refinements are technical proposals to verify during development.
 
 **Next action after approval:** Stage 1 only — initialize the project, preserve the research snapshot, establish dependency versions and a minimal local application. Review and verify that stage before beginning database implementation.
+
+## 17. Approved amendment — Difficulty-specific goal profiles
+
+Approved: 2026-12-29
+
+### 17.1 Scope change
+
+The application shall support four independent personal goal profiles:
+
+- General
+- Easy
+- Medium
+- Hard
+
+This amendment supersedes the conflicting fixed-goal restrictions
+in sections 1.3, 6.3, 7.4 and the corresponding goal-dependent
+requirements elsewhere in this specification.
+
+All unrelated architectural decisions remain unchanged.
+
+### 17.2 Goal profile rules
+
+Each profile shall contain:
+
+- Logical Reasoning target: 0–60
+- Abstract Reasoning target: 0–10
+- Quantitative Aptitude target: 0–40
+- Verbal Ability and Reading Comprehension target: 0–40
+
+Targets must be whole numbers.
+
+The overall target shall be calculated as the sum of the four
+section targets.
+
+Targets shall be manually configured by the user.
+
+No automatic difficulty-based target generation is permitted.
+
+Each profile shall maintain independent, immutable, timestamped
+goal version history.
+
+### 17.3 Applicable goal resolution
+
+For each mock result:
+
+1. Identify the recorded difficulty.
+2. Retrieve the current goal for that difficulty.
+3. If no difficulty-specific goal exists, retrieve the current
+   General goal.
+4. If neither exists, display goal-dependent metrics as unavailable.
+
+An explicitly saved zero target is valid and must not trigger
+fallback.
+
+The interface shall identify the applicable goal profile and
+clearly indicate when the General fallback is being used.
+
+Historical goal versions shall remain read-only.
+
+All evaluations shall use current applicable goals.
+
+### 17.4 Database architecture
+
+Migrate SQLite schema version 1 to version 2.
+
+Retain the existing application tables:
+
+- institutes
+- mock_tests
+- goals
+
+Extend the goals table with:
+
+goal_scope TEXT NOT NULL
+
+Allowed values:
+
+- General
+- Easy
+- Medium
+- Hard
+
+Existing goal records shall be migrated to General.
+
+Preserve all existing:
+
+- Mock records
+- Institute records
+- Goal records
+- Primary keys
+- Marks and targets
+- Creation and modification timestamps
+- Goal effective timestamps
+
+Migration must be transactional and preceded by a verified
+safety backup.
+
+Failed migration must not destroy or replace existing data.
+
+The current goal shall be selected by pattern_id and goal_scope,
+ordered by effective_at and id.
+
+### 17.5 Mock comparison
+
+Allow comparison of any two valid mock results, including
+results with different difficulty labels.
+
+Retain existing comparison criteria:
+
+- Raw section marks
+- Raw total marks
+- Percentage of maximum marks
+- Chronological ordering
+- Raw score differences
+- Percentage-point differences
+
+Add:
+
+- Applicable goal profile
+- Applicable section targets
+- Applicable overall target
+- Signed section and overall goal gaps
+- Goal attainment
+- Difference in goal gaps
+- Difference in goal attainment
+
+Goal attainment is calculated as:
+
+100 × actual marks / applicable target
+
+Goal attainment is unavailable when the corresponding target
+is zero or unset.
+
+Goal attainment may exceed 100%.
+
+Personal goal attainment must not be presented as a calibrated
+difficulty-adjusted score or examination ability estimate.
+
+### 17.6 Combined analytics
+
+All valid compatible mock results shall continue to contribute
+to combined raw performance metrics.
+
+Keep the General target as a separate preparation reference.
+
+Difficulty-specific evaluations shall use the applicable goal
+of each individual mock before aggregation.
+
+When aggregating goal-dependent metrics:
+
+- Use the same eligible records for observed and target averages.
+- Display the number of eligible records.
+- Distinguish unavailable targets from explicit zero targets.
+- Exclude zero targets from ratio and positive-target hit rates.
+- Preserve existing research-based sample-size requirements.
+- Distinguish overall goal gaps from individual section deficits.
+
+The existing difficulty-matched period comparison algorithm
+shall remain unchanged.
+
+### 17.7 User interface
+
+Add a goal profile selector to the existing Goals page.
+
+Each profile shall provide:
+
+- Current section targets
+- Calculated overall target
+- Percentage of maximum
+- Recent relevant section averages
+- Goal gaps
+- Editable target form
+- Independent goal version history
+
+The General profile shall retain combined performance statistics.
+
+Specific difficulty profiles shall display performance statistics
+for their respective difficulty.
+
+Mock History, Mock Details and the two-mock comparison shall
+display applicable goal information.
+
+The Dashboard and Analytics stages shall incorporate both
+combined raw statistics and difficulty-specific goal evaluation.
+
+Retain all four existing themes.
+
+### 17.8 Research limitations
+
+Difficulty-specific targets are personal performance expectations
+configured by the user.
+
+They are not research-established difficulty benchmarks.
+
+Do not modify actual mock marks.
+
+Do not introduce:
+
+- Difficulty bonuses
+- Score multipliers
+- Unsupported normalization
+- Artificial adjusted marks
+- Automatic difficulty-based target generation
+- Examination readiness probabilities
+
+Preserve all 14 original research files without modification.
+
+### 17.9 Development sequence
+
+Stage 6.7 shall be completed before Stage 7.
+
+The implemented development sequence is:
+
+- 6.7.1: Specification amendment and database migration.
+- 6.7.2: Goal profile storage and retrieval.
+- 6.7.3: Applicable goal resolution and difficulty-aware analytics.
+- 6.7.4: Goal profile interface, saving and independent version history.
+- 6.7.5.1: Difficulty-aware Mock History integration.
+- 6.7.5.2: Difficulty-aware Mock Details integration.
+- 6.7.5.3: Difficulty-aware two-mock comparison.
+- 6.7.6: Final integration, acceptance, documentation and Graphify.
+
+The original Stage 6 baseline contained 451 passing automated tests.
+
+Retain regression coverage for all behaviour not superseded
+by this amendment.
+
+### 17.10 Implementation and acceptance record
+
+Graphify was regenerated and verified on 31 December 2026.
+
+The updated graph contains 925 nodes, 2908 edges and
+37 communities, including all 568 automated test methods.
+
+Offline visualization and navigation have been verified.
+
+Stage 7 shall begin after the final Git checkpoint.
+
+#### Database implementation
+
+- SQLite schema version 2.
+- Three application tables remain: institutes, mock_tests and goals.
+- Goal profiles are distinguished using goals.goal_scope.
+- Existing version-1 goal records migrate to General.
+- Current goals are resolved independently by pattern and profile.
+- Previous goal versions remain immutable through the application.
+- Migration creates a verified recovery backup before modifying
+  existing database records.
+- Original mock marks, identities and timestamps are preserved.
+
+#### Analytics implementation
+
+The following difficulty-aware calculations are implemented
+in analytics.py:
+
+- Applicable goal resolution.
+- Individual mock goal evaluation.
+- Combined overall goal analysis.
+- Combined section goal analysis.
+- Difficulty-aware two-mock comparison.
+
+Combined raw analysis continues to include all compatible
+mock results, regardless of institute or difficulty.
+
+Goal-dependent calculations use the relevant eligible records
+and applicable current personal targets.
+
+Undefined targets and explicit zero targets remain distinct.
+Positive-target ratios and hit rates exclude zero targets.
+
+Goal attainment is a measure of progress against personal
+targets, not an examination normalization or ability estimate.
+
+#### User interface implementation
+
+The following application workflows are implemented:
+
+- General, Easy, Medium and Hard goal selection.
+- Independent goal editing and version histories.
+- General fallback when a specific goal is absent.
+- Difficulty-aware Mock History.
+- Difficulty-aware Mock Details.
+- Overall and section-wise comparisons between any two mocks.
+- Persistent themes and existing keyboard navigation.
+- Fully offline operation.
+
+#### Automated verification
+
+| Test category | Result |
+|---|---|
+| Migration tests | 9 passed |
+| Complete database tests | 66 passed |
+| Analytics tests | 173 passed |
+| Complete regression suite | 568 passed |
+| Dependency verification | No broken requirements |
+
+Migration tests are included in the complete database test
+count and must not be counted separately in the overall total.
+
+#### Final browser acceptance
+
+All nine end-to-end acceptance scenarios passed:
+
+1. Fresh application with missing goals.
+2. General fallback.
+3. Difficulty-specific targets.
+4. Independent General goal updates.
+5. Explicit zero targets overriding fallback.
+6. Restoring and configuring difficulty-specific targets.
+7. Changing a mock difficulty without changing its raw marks.
+8. Independent, immutable goal version histories.
+9. Persistence, themes, responsive layout and offline operation.
+
+Final isolated database verification:
+
+- Schema version: 2.
+- SQLite integrity: OK.
+- Foreign key violations: 0.
+- Mock records: 3.
+- Goal versions: 7.
+- Institute records: 3, including one accidentally created
+  and unused test institute.
+
+Two manual fixture-entry discrepancies were identified and
+confirmed by the developer. Neither represented an application
+defect.
+
+Production database, production settings and the previous
+test fixture remained unchanged, as verified by SHA-256
+comparisons.
+
+#### Stage 7 integration requirements
+
+The Dashboard shall consume the existing validated analytics
+functions rather than reimplementing mathematical calculations
+inside Flask routes, HTML templates or JavaScript.
+
+It shall distinguish:
+
+- Combined raw performance across all compatible mocks.
+- The General preparation reference goal.
+- Difficulty-aware goal evaluation using each mock's applicable
+  current target.
+- Eligible sample counts and unavailable metrics.
+- Overall improvement requirements and combined section deficits.
+
+Stage 8 shall apply the same principles to detailed analytics.
+
+No further application dependencies or database schema changes
+are required specifically for the goal-profile amendment.
+
+Graphify regeneration and the final Git checkpoint shall be
+completed before Stage 7 begins.

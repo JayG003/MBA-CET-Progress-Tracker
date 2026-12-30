@@ -1,16 +1,24 @@
 # MBA CET Mock Test Tracker
 
-**Version:** 0.1.0
-**Development stage:** Stage 2 — SQLite Database Foundation
-**Target examination:** MAH MBA/MMS CET 2027
-**Platform:** Windows
-**Application type:** Offline, single-user application
+- **Application version:** 0.1.0
+- **Development stage:** Stage 6.7 complete; Stage 7 pending
+- **Target examination:** MAH MBA/MMS CET 2027
+- **Platform:** Windows
+- **Application type:** Offline, single-user application
 
 ## 1. Project overview
 
-MBA CET Mock Test Tracker is a personal application designed to track mock test performance, manage section-wise score targets and analyze preparation progress across different institutes and difficulty levels.
+MBA CET Mock Test Tracker is a personal application designed
+to track mock test performance, manage section-wise score
+targets and analyze preparation progress across different
+institutes and difficulty levels.
 
-The application operates locally without requiring cloud hosting, external APIs or an internet connection during runtime.
+The application operates locally without cloud hosting,
+external APIs or an internet connection during runtime.
+
+Users manually enter results from mock examinations taken
+on external platforms. The application does not host mock
+tests, question papers or courses.
 
 ## 2. Technology stack
 
@@ -20,87 +28,304 @@ The application operates locally without requiring cloud hosting, external APIs 
 | Flask 3.1.3 | Web application framework |
 | Waitress 3.0.2 | Local WSGI server |
 | Jinja2 3.1.6 | HTML templating |
+| SQLite / sqlite3 | Local database |
 | HTML5 | Page structure |
-| CSS3 | Interface styling |
+| CSS3 | Responsive styling and themes |
+| Vanilla JavaScript | Interface interactions |
+| Chart.js 4.6.3 | Offline chart rendering |
 | unittest | Automated testing |
 | Git | Version control |
 | Graphify | Architecture visualization |
-| SQLite | Planned database |
 
-## 3. Current functionality
+## 3. Supported examination format
 
-- Local Flask application.
-- Application factory architecture.
-- Waitress server configuration.
-- Minimal startup page.
-- Jinja2 template inheritance.
-- Locally served CSS.
-- Automated route tests.
-- Preserved research knowledge base.
-- Graphify dependency visualization.
+The application supports the approved MAH MBA/MMS CET
+2027 examination pattern.
 
-## Analysis engine
+| Section | Maximum marks |
+|---|---:|
+| Logical Reasoning | 60 |
+| Abstract Reasoning | 10 |
+| Quantitative Aptitude | 40 |
+| Verbal Ability and Reading Comprehension | 40 |
+| Total | 150 |
 
-The application includes a deterministic, research-informed
-analytics engine implemented in `analytics.py`.
+Examination configuration is loaded from the validated
+local research knowledge base.
 
-### Implemented analytics
+Original mock marks are never adjusted automatically.
 
-- Validated, chronologically ordered mock preparation.
-- Equal-weight combined analysis across all institutes
-  and difficulty levels.
+## 4. Implemented functionality
+
+### Mock management
+
+- Manual mock result entry.
+- Institute creation and reuse.
+- Unicode-aware institute name normalization.
+- Strict section-wise marks validation.
+- Live total and percentage calculation.
+- Probable duplicate detection and explicit confirmation.
+- Searchable and filterable mock history.
+- Date range and recent mock filters.
+- Score and chronological sorting.
+- Individual mock details.
+- Mock editing and confirmed deletion.
+- Two-mock comparison.
+- Preservation of original record identities and creation
+  timestamps during edits.
+
+### Goal profile management
+
+The application supports four independent goal profiles:
+
+- General
+- Easy
+- Medium
+- Hard
+
+Each profile contains four manually configured section targets.
+
+The overall target is calculated as the sum of the four
+section targets.
+
+Each saved goal creates a new immutable version associated
+with the selected profile.
+
+The Goals page displays current targets, relevant recent
+performance, goal gaps and independent version histories.
+
+Historical versions are read-only.
+
+### Applicable goal resolution
+
+For every mock result:
+
+1. Identify its recorded difficulty.
+2. Use the current goal configured for that difficulty.
+3. Use General fallback if the specific profile is absent.
+4. Display unavailable goal metrics if neither goal exists.
+
+An explicitly configured zero target does not trigger fallback.
+
+The interface identifies the applicable profile and General
+fallback when used.
+
+General remains a separate combined preparation reference.
+
+### Difficulty-aware mock comparison
+
+Any two compatible mock results can be compared regardless
+of institute or difficulty.
+
+The comparison displays:
+
+- Original raw marks and percentages.
+- Applicable goal profiles.
+- Overall and section-wise targets.
+- Signed goal gaps.
+- Goal attainment percentages.
+- Raw marks and percentage-point changes.
+- Goal gap and attainment changes.
+
+Goal attainment is calculated against personal targets.
+It is not a statistically normalized examination score.
+
+## 5. Database implementation
+
+The application uses Python's built-in sqlite3 module with
+SQLite schema version 2.
+
+Exactly three application tables are maintained:
+
+- institutes
+- mock_tests
+- goals
+
+The goals table includes a goal_scope field supporting
+General, Easy, Medium and Hard.
+
+### Implemented database features
+
+- Safe initialization and schema validation.
+- Foreign key enforcement.
+- Institute creation, normalization and retrieval.
+- Complete mock test CRUD operations.
+- Examination pattern and marks validation.
+- Chronological result ordering.
+- Independent current goal retrieval by profile.
+- Immutable goal version history through the application.
+- Transaction management and rollback.
+- Database corruption and write-lock handling.
+- Safe migration from schema version 1 to version 2.
+- Verified pre-migration recovery backup.
+
+Existing version-1 goal records migrate to General.
+
+Migration preserves existing mock records, institute records,
+goal records, primary keys, marks and stored timestamps.
+
+Unsupported or invalid database schemas are rejected safely.
+
+General-purpose backup, restore and retention management
+remain scheduled for Stage 9.
+
+## 6. Research knowledge base
+
+The application preserves 14 original research files:
+
+- Nine structured JSON files.
+- Four Markdown research documents.
+- One historical CSV file.
+
+The nine JSON datasets contain 128 research records.
+
+### Implemented knowledge features
+
+- UTF-8 JSON loading.
+- Schema version and research cutoff validation.
+- Required record metadata validation.
+- Duplicate record ID detection.
+- Source reference validation.
+- Immutable knowledge snapshots.
+- Strict examination pattern validation.
+- Analytical configuration validation.
+- Section-specific preparation strategies.
+- Flask and SQLite startup integration.
+
+The knowledge base is validated before the database is
+initialized.
+
+Invalid research configurations prevent application startup.
+
+Historical examination data is reference-only.
+
+The original research files remain independent of user
+performance records and personal goal targets.
+
+## 7. Analysis engine
+
+The deterministic, research-informed analytics engine is
+implemented in analytics.py.
+
+### Implemented raw performance analysis
+
+- Chronologically ordered mock preparation.
+- Combined analysis across institutes and difficulties.
 - Overall, recent and historical score statistics.
-- Section-wise performance and goal attainment.
-- Overall improvement requirements and combined section deficits.
-- Goal hit counts and rates.
-- Moving averages and sample standard deviation.
+- Section-wise performance.
+- Moving averages.
+- Sample standard deviation.
 - Non-overlapping five-mock period comparisons.
 - Difficulty distributions and descriptive summaries.
-- Difficulty-matched comparisons using pooled shared weights.
+- Difficulty-matched period comparisons.
 - Institute-wise descriptive summaries.
-- Rule-based insights using the local research knowledge base.
+- Rule-based preparation insights.
+
+### Implemented goal-dependent analysis
+
+- Applicable goal resolution.
+- Individual mock goal evaluation.
+- Combined overall goal analysis.
+- Combined section goal analysis.
+- Signed goal gaps.
+- Overall improvement requirements.
+- Combined section deficits.
+- Goal hit counts and rates.
+- Difficulty-aware two-mock comparisons.
 
 ### Analytical safeguards
 
-- Primary metrics always use original recorded marks.
-- Recent analysis uses the latest five eligible mocks.
+- Raw performance metrics use original recorded marks.
+- All compatible mock results contribute to combined analysis.
+- Recent analysis uses the latest five mocks in the relevant
+  selection.
 - Small-sample results are identified as provisional.
+- Missing goals and explicit zero targets remain distinct.
+- Positive-target ratios and hit rates exclude zero targets.
+- Goal attainment may exceed 100%.
+- Zero-target attainment is unavailable.
 - Matched comparisons require two blocks of twelve mocks,
   at least two shared difficulty categories, at least three
-  observations per shared category in each block, and at
+  observations per shared category in each block and at
   least 75% coverage in both blocks.
 - Exact rational arithmetic is used internally for matched
-  calculations to prevent false changes caused by
-  floating-point precision.
+  calculations.
 - Institute averages are descriptive and do not rank
   institute quality.
-- Missing data is distinguished from zero marks.
-- Original mock records and goal versions remain unchanged.
-- No score bonuses, percentile predictions, readiness scores,
-  or unsupported topic-level diagnoses are generated.
-- No external AI services or internet connectivity are required.
 
-## Database Implementation
+The application does not generate difficulty bonuses,
+artificial adjusted marks, unsupported percentile predictions,
+readiness scores or topic-level diagnoses.
 
-The application uses Python's built-in `sqlite3` module with SQLite schema version 1.
+## 8. User interface and themes
 
-### Implemented Database Features
+The application provides a responsive offline interface
+using Flask, Jinja2, HTML, CSS and vanilla JavaScript.
 
-- Safe database initialization and schema validation.
-- Foreign key enforcement.
-- Unicode-aware institute name normalization.
-- Institute creation and retrieval.
-- Complete mock test CRUD operations.
-- Strict examination pattern and marks validation.
-- Probable duplicate detection and confirmation.
-- Chronological mock history.
-- Current goals and immutable goal version history through the application.
-- Transaction management and rollback.
-- Database corruption and write-lock handling.
+The six navigation pages are:
 
-The database contains exactly **three application tables**: `institutes`, `mock_tests`, and `goals`.
+1. Dashboard
+2. Add Mock
+3. Mock History
+4. Analytics
+5. Goals
+6. Settings
 
-## 4. Development setup
+### Implemented shared interface features
+
+- Persistent left sidebar.
+- Compact sidebar for narrow windows.
+- Active page highlighting.
+- Keyboard navigation and focus restoration.
+- Global theme selection from every application page.
+- Immediate theme switching.
+- Persistent theme preferences.
+- Centralized CSS theme variables.
+- Responsive forms and tables.
+
+### Available themes
+
+- Default (Light)
+- Dark
+- High Contrast Light
+- High Contrast Dark
+
+Theme definitions are maintained independently inside
+static/css/themes/.
+
+The theme manager validates and persists the selected theme
+using the local settings.json file.
+
+## 9. Chart infrastructure
+
+The application includes a locally bundled Chart.js 4.6.3
+distribution and its required license notices.
+
+The reusable chart infrastructure supports:
+
+- Numerical line and bar charts.
+- Shared theme-aware rendering.
+- Theme-aware axes, legends, grid lines and tooltips.
+- Responsive chart sizing.
+- Safe chart replacement.
+- Empty dataset handling.
+- Preservation of original analytical values.
+- SHA-256 verification of bundled vendor assets.
+
+All mathematical calculations remain the responsibility
+of analytics.py.
+
+JavaScript is used for interface interactions and visualization,
+not authoritative analytical calculations.
+
+The chart preview fixture is available at:
+
+    tests/fixtures/chart_preview.html
+
+Production Dashboard and Analytics chart integration
+will be implemented in Stages 7 and 8.
+
+## 10. Development setup
 
 Open PowerShell inside the project directory.
 
@@ -128,23 +353,25 @@ Verify dependencies:
 py -m pip check
 ```
 
-Initial dependency installation may require internet access. Application runtime does not.
+Initial dependency installation may require internet access.
 
-## 5. Running the application
+Application runtime does not require internet access.
+
+## 11. Running the application
 
 ```powershell
 py app.py
 ```
 
-Open the following address in a browser:
+Open:
 
 http://127.0.0.1:8765
 
 Stop the application using Ctrl+C in the terminal.
 
-The server is configured to bind exclusively to the loopback interface.
+The server binds exclusively to the local loopback interface.
 
-## Automated testing
+## 12. Automated testing
 
 Run the complete test suite:
 
@@ -152,37 +379,78 @@ Run the complete test suite:
 py -m unittest discover -s tests -v
 ```
 
-| Test category | Passed |
-|---|---:|
-| Database | 49 |
-| Knowledge base | 32 |
-| Flask routes | 12 |
-| Analytics | 119 |
-| Total | 212 |
+### Stage 6.7 acceptance baseline
 
-The analytics tests use synthetic fixtures based on the
-supplied research. Database tests use isolated temporary databases.
+| Verification | Result |
+|---|---|
+| Migration tests | 9 passed |
+| Complete database tests | 66 passed |
+| Analytics tests | 173 passed |
+| Complete regression suite | 568 passed |
+| Dependency verification | No broken requirements |
 
-## 7. Project structure
+Migration tests form part of the complete database suite.
+
+All database tests use isolated temporary databases.
+Analytics tests use synthetic fixtures based on the supplied
+research and approved goal-profile requirements.
+
+### Manual acceptance
+
+All nine final end-to-end browser verification scenarios
+passed on 30 December 2026.
+
+Verified behaviour includes:
+
+- Missing goals and General fallback.
+- Independent difficulty-specific targets.
+- Zero-target handling.
+- Cross-difficulty comparisons.
+- Mock difficulty editing.
+- Immutable goal history.
+- Restart persistence.
+- Four themes and responsive layouts.
+- Complete offline operation.
+
+Final database integrity and foreign key checks passed.
+
+Production data, settings and previous test fixtures remained
+unchanged during acceptance testing.
+
+## 13. Project structure
 
 ```text
 mba_cet_tracker/
 ├── app.py
+├── database.py
+├── analytics.py
+├── knowledge.py
+├── theme_manager.py
 ├── requirements.txt
 ├── README.md
 ├── Plan.md
 ├── .gitignore
+├── .gitattributes
 ├── knowledge_base/
 ├── templates/
 │   ├── base.html
-│   └── dashboard.html
+│   ├── dashboard.html
+│   ├── goals.html
+│   ├── history.html
+│   ├── mock_form.html
+│   ├── mock_detail.html
+│   ├── mock_comparison.html
+│   ├── placeholder.html
+│   └── settings.html
 ├── static/
 │   ├── css/
-│   │   └── style.css
+│   │   ├── style.css
+│   │   ├── themes.css
+│   │   └── themes/
 │   ├── js/
 │   └── vendor/
 ├── tests/
-│   └── test_routes.py
+│   └── fixtures/
 ├── docs/
 │   └── research/
 ├── graphify-out/
@@ -191,187 +459,79 @@ mba_cet_tracker/
 └── packaging/
 ```
 
-## 8. Research knowledge base
+Personal databases, backups, settings and virtual
+environments must not be committed to version control.
 
-The project preserves 14 original research files:
+## 14. Architecture visualization
 
-- Nine structured JSON files.
-- Four Markdown research documents.
-- One historical CSV file.
+Open:
 
-All research files and Plan.md passed SHA-256 comparison against the supplied reference manifest.
+    graphify-out/graph.html
 
-The research knowledge base is not yet loaded by the application. Integration is scheduled for Stage 3.
+Graphify documents module relationships, application data
+flow, analytics, database operations, frontend dependencies
+and automated test coverage.
 
-Historical examination data is reference-only. The application will support the approved 2027 examination pattern.
+The graph visualization must operate offline using locally
+bundled visualization assets.
 
-## Knowledge base implementation
+Keep graph.html and its required vendor assets together.
 
-The application uses a local, read-only research knowledge base
-consisting of nine JSON datasets and 128 research records.
+The Stage 6.7 graph update is required before proceeding
+to Stage 7.
 
-### Implemented knowledge features
+Generated graph statistics are recorded in GRAPH_REPORT.md.
+Do not reuse outdated node or edge counts.
 
-- UTF-8 JSON loading.
-- Schema version and research cutoff validation.
-- Required record metadata validation.
-- Duplicate record ID detection.
-- Source reference validation.
-- Immutable knowledge snapshots.
-- Strict 2027 examination pattern validation.
-- Approved analytical configuration validation.
-- Disabled difficulty bonuses and automatic equating.
-- Disabled unsupported percentile predictions.
-- Section-specific preparation strategies.
-- Flask and SQLite startup integration.
-- Safe startup failure handling.
+## 15. Development roadmap
 
-### Application startup
+| Stage | Description | Status |
+|---|---|---|
+| 1 | Project initialization | Complete |
+| 2 | Database foundation | Complete |
+| 3 | Knowledge base integration | Complete |
+| 4 | Mathematical analysis engine | Complete |
+| 5 | Shared frontend and themes | Complete |
+| 6 | Mock and goal management | Complete |
+| 6.7 | Difficulty-specific goal extension | Complete |
+| 7 | Dashboard | Pending |
+| 8 | Detailed analytics | Pending |
+| 9 | Data protection and settings | Pending |
+| 10 | Windows launcher and packaging | Pending |
+| 11 | Final acceptance and delivery | Pending |
 
-The application validates the knowledge base before initializing
-the SQLite database.
+The Stage 6.7 Graphify update has been completed and verified.
 
-Invalid research configurations prevent application startup.
-Existing databases are preserved when validation fails.
+The current graph contains 925 nodes, 2908 edges and
+37 communities, representing all 568 automated test methods.
 
-The application stores the validated knowledge snapshot in
-Flask extensions and the database path in Flask configuration.
+Offline visualization, search and navigation have been
+manually verified.
 
-## 9. Architecture visualization
+## 16. Current limitations
 
-Open `graphify-out/graph.html` in a browser.
+- The Dashboard does not yet display integrated production
+  analytical charts or complete live statistics.
+- The detailed Analytics page is not implemented.
+- General-purpose backup and restore management is pending.
+- Windows launcher and installer packaging are pending.
+- Personal goal attainment is not statistically calibrated
+  examination performance.
+- No personal mock results or default goals are seeded.
 
-Current Graphify baseline:
-
-- 106 nodes.
-- 387 edges.
-- 10 communities.
-- It includes all 53 automated test methods.
-- Local visualization library.
-
-The visualization uses a locally bundled JavaScript library.
-Python dependency coverage is available, while frontend, research and individual SQL table relationships remain limited.
-
-Keep the visualization's vendor directory alongside graph.html.
-
-## 10. User interface and theme system
-
-The application provides a responsive, offline user interface
-using Flask, Jinja2, HTML, CSS and vanilla JavaScript.
-
-### Implemented features
-
-- Six application navigation pages.
-- Persistent left sidebar.
-- Compact sidebar for narrow windows.
-- Active page highlighting.
-- Keyboard navigation and focus restoration.
-- Global theme selection from every application page.
-- Immediate theme switching.
-- Persistent theme preferences.
-- Centralized CSS theme variables.
-- Responsive layout.
-
-### Available themes
-
-- Default (Light)
-- Dark
-- High Contrast Light
-- High Contrast Dark
-
-Theme definitions are maintained independently inside
-`static/css/themes/`.
-
-The theme manager validates and persists the selected theme
-using the local settings.json file.
-
-## Chart rendering infrastructure
-
-The application includes a locally bundled Chart.js 4.6.3
-distribution with its required MIT license notices.
-
-### Implemented features
-
-- Shared theme-aware chart rendering helper.
-- Numerical line and bar charts.
-- Theme-aware axes, legends, grid lines and tooltips.
-- Responsive chart sizing.
-- Safe chart replacement.
-- Empty dataset handling.
-- Preservation of original analytical values.
-- SHA-256 verification of bundled vendor assets.
-
-All mathematical calculations remain the responsibility
-of analytics.py. JavaScript is used only for visualization.
-
-The chart preview uses synthetic data and is independent
-of the application database.
-
-### Browser test fixture
-
-Open the following file directly in a browser:
-
-    tests/fixtures/chart_preview.html
-
-Both chart types have been manually verified across
-all four themes.
-
-All 72 browser fixture checks passed.
-
-Responsive sizing, keyboard controls, theme switching,
-offline operation and browser console checks also passed.
-
-Production dashboard and analytics charts will be
-implemented in their respective development stages.
-
-## 11. Development roadmap
-
-1. Project initialization.
-2. Database foundation.
-3. Knowledge base integration.
-4. Mathematical analysis engine.
-5. Shared frontend and four themes.
-6. Mock and goal management.
-7. Dashboard.
-8. Detailed analytics.
-9. Data protection and settings.
-10. Windows launcher and packaging.
-11. Final acceptance and delivery.
-
-### Development status
-
-- Stage 1: Project initialization — Complete
-- Stage 2: Database foundation — Complete
-- Stage 3: Knowledge base — Implementation and tests complete
-- Stage 4: Analysis Engine: implemented and tested.
-- Stage 5: Establishes the reusable application interface, theme system, navigation and chart rendering infrastructure.
-
-The analytics engine is currently independent of the frontend.
-Dashboard presentation, forms, chart integration, filtering and
-theme support will be completed in subsequent development stages.
-
-## 12. Development principles
+## 17. Development principles
 
 - Minimum necessary complexity.
 - Test-driven development.
 - Offline-first architecture.
-- Evidence-based calculations.
-- Preserve original mock scores.
+- Evidence-based mathematics.
+- Preservation of original mock scores.
+- Explicit handling of unavailable data.
 - No unsupported difficulty adjustments.
-- Explicit approval before architectural changes.
-- Update Graphify after each major development stage.
+- Explicit developer approval before architectural changes.
+- Graphify updates after major development stages.
 
 Plan.md is the authoritative project specification.
 
-## 13. Current limitations
-
-- Production Flask database integration awaits the validated knowledge loader in Stage 3.
-- Full mock management forms and goal management pages are pending.
-- Mathematical analysis is scheduled for Stage 4.
-- Complete frontend and theme development is pending.
-- Backup and restore functionality is scheduled for Stage 9.
-- The Graphify vendor license documentation requires completion.
-
-No personal mock results or default goals are seeded.
-
-The application version remains `0.1.0`.
+The approved difficulty-specific goal amendment in Section 17
+takes precedence over conflicting original goal requirements.

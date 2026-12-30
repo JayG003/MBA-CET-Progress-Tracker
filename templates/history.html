@@ -1,0 +1,463 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel" aria-labelledby="history-heading">
+
+    <div class="history-toolbar">
+
+        <div>
+            <h2 id="history-heading">Saved mock results</h2>
+
+            <p id="history-count">
+
+                {% if filter_error %}
+                    Filters not applied
+
+                {% elif filters_active %}
+                    Showing {{ result_count }} of {{ total_count }} results
+
+                {% else %}
+                    {{ result_count }} result{% if result_count != 1 %}s{% endif %}
+
+                {% endif %}
+
+            </p>
+
+            <p id="history-goal" class="muted">
+                General fallback goal:
+
+                {% if goal_total is none %}
+                    not set
+                {% else %}
+                    {{ goal_total }}/{{ max_total }}
+                {% endif %}
+            </p>
+        </div>
+
+        <a id="history-add-mock"
+           class="button-primary history-add"
+           href="{{ url_for('add_mock') }}">
+            Add Mock
+        </a>
+
+    </div>
+
+
+    <!-- Search and filters -->
+
+    <form id="history-filters"
+          class="history-filters"
+          method="get"
+          action="{{ url_for('mock_history') }}">
+
+        <div class="form-grid">
+
+            <div class="form-field history-search-field">
+
+                <label for="history-search">Search</label>
+
+                <input id="history-search"
+                       type="search"
+                       name="q"
+                       value="{{ filters.q }}"
+                       placeholder="Mock name or institute">
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-institute">Institute</label>
+
+                <select id="history-institute" name="institute">
+
+                    <option value=""
+                        {% if not filters.institute %}selected{% endif %}>
+                        All institutes
+                    </option>
+
+                    {% for institute in institutes %}
+
+                        <option value="{{ institute.id }}"
+                            {% if filters.institute == (institute.id|string) %}
+                                selected
+                            {% endif %}>
+                            {{ institute.name }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-difficulty">Difficulty</label>
+
+                <select id="history-difficulty" name="difficulty">
+
+                    <option value=""
+                        {% if not filters.difficulty %}selected{% endif %}>
+                        All difficulties
+                    </option>
+
+                    {% for difficulty in difficulties %}
+
+                        <option value="{{ difficulty }}"
+                            {% if filters.difficulty == difficulty %}
+                                selected
+                            {% endif %}>
+                            {{ difficulty }}
+                        </option>
+
+                    {% endfor %}
+
+                                </select>
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-date-from">From date</label>
+
+                <input id="history-date-from"
+                       type="date"
+                       name="date_from"
+                       value="{{ filters.date_from }}">
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-date-to">To date</label>
+
+                <input id="history-date-to"
+                       type="date"
+                       name="date_to"
+                       value="{{ filters.date_to }}">
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-recent">Recent mocks</label>
+
+                <select id="history-recent" name="recent">
+
+                    <option value=""
+                        {% if not filters.recent %}selected{% endif %}>
+                        All mocks
+                    </option>
+
+                    {% for count in recent_options %}
+
+                        <option value="{{ count }}"
+                            {% if filters.recent == count %}
+                                selected
+                            {% endif %}>
+                            Latest {{ count }} mocks
+                        </option>
+
+                    {% endfor %}
+
+                                </select>
+
+            </div>
+
+
+            <div class="form-field">
+
+                <label for="history-sort">Sort by</label>
+
+                <select id="history-sort" name="sort">
+
+                    {% for value, label in sort_options.items() %}
+
+                        <option value="{{ value }}"
+                            {% if sort_order == value %}
+                                selected
+                            {% endif %}>
+                            {{ label }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+        </div>
+
+
+        <div class="form-actions">
+            <button class="button-primary" type="submit">
+                Apply filters
+            </button>
+
+            <a id="history-reset"
+               class="button-secondary"
+               href="{{ url_for('mock_history') }}">
+                Reset filters
+            </a>
+
+        </div>
+
+    </form>
+
+    {% if comparison_error %}
+
+        <div id="history-comparison-error"
+             class="form-error"
+             role="alert">
+            {{ comparison_error }}
+        </div>
+
+    {% endif %}
+
+    {% if comparison %}
+
+        {% include "mock_comparison.html" %}
+
+    {% endif %}
+
+    {% if filter_error %}
+
+        <div id="history-filter-error"
+             class="form-error"
+             role="alert">
+            {{ filter_error }}
+        </div>
+
+    {% elif total_count == 0 %}
+
+        <div id="history-empty" class="empty-state">
+
+            <h3>No mock results yet</h3>
+
+            <p class="muted">
+                Add your first completed mock to start tracking
+                your preparation.
+            </p>
+
+        </div>
+
+    {% elif not mocks %}
+
+        <div id="history-no-matches" class="empty-state">
+
+            <h3>No matching results</h3>
+
+            <p class="muted">
+                Change or reset the filters to see more mock results.
+            </p>
+
+        </div>
+
+    {% else %}
+
+        <p class="muted history-gap-note">
+            Each mock uses its difficulty-specific goal, or the General fallback.
+            Goal gap = raw total − applicable target, in marks.
+            Attainment = raw total as a percentage of a positive target.
+            A dash means unavailable.
+        </p>
+
+        {% if result_count >= 2 %}
+
+        <form id="history-comparison-controls"
+                class="history-comparison-controls"
+                method="get"
+                action="{{ url_for('mock_history') }}"
+                hidden>
+
+            {% for name in history_query_fields %}
+
+                {% for value in request.args.getlist(name) %}
+
+                    <input type="hidden"
+                            name="{{ name }}"
+                            value="{{ value }}">
+
+                {% endfor %}
+
+            {% endfor %}
+
+                <div>
+
+                    <strong>Select two mocks to compare</strong>
+
+                    <p id="history-comparison-status"
+                       class="muted"
+                       aria-live="polite">0 of 2 selected</p>
+
+                </div>
+
+                <button id="history-comparison-clear"
+                        class="button-secondary history-comparison-clear"
+                        type="button"
+                        disabled>Clear selection</button>
+
+                <button id="history-comparison-submit"
+                        class="button-primary"
+                        type="submit"
+                        disabled>Compare selected</button>
+
+            </form>
+
+        {% endif %}
+
+        <div class="table-scroll"
+             role="region"
+             aria-label="Saved mock results table"
+             tabindex="0">
+
+            <table id="mock-history-table" class="history-table">
+
+                <caption class="visually-hidden">
+                    Saved mock results, {{ sort_options.get(sort_order, "newest first")|lower }}
+                </caption>
+
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+
+                        <th scope="col">Mock test</th>
+
+                        <th scope="col">Institute</th>
+
+                        <th scope="col">Difficulty</th>
+
+                        <th scope="col" class="numeric-cell">
+                            Raw total
+                        </th>
+
+                        <th scope="col" class="numeric-cell">
+                            Applicable goal
+                        </th>
+
+                        <th scope="col" class="numeric-cell">
+                            Goal gap
+                        </th>
+
+                        <th scope="col" class="numeric-cell">
+                            Attainment
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for mock in mocks %}
+
+                        <tr data-mock-id="{{ mock.id }}">
+
+                            <td class="date-cell">
+                                {{ mock.test_date }}
+                            </td>
+
+                            <td>
+
+                                <div class="history-mock-name">
+
+                                    {% if result_count >= 2 %}
+
+                                        <input type="checkbox"
+                                               class="history-compare-choice"
+                                               name="compare"
+                                               form="history-comparison-controls"
+                                               value="{{ mock.id }}"
+                                               {% if comparison and mock.id in (comparison.mock_a.id, comparison.mock_b.id) %}checked{% endif %}
+                                               aria-label="Select {{ mock.mock_name }}, {{ mock.total }}/{{ max_total }}, record {{ mock.id }} for comparison"
+                                               autocomplete="off"
+                                               hidden
+                                               disabled>
+
+                                    {% endif %}
+
+                                    <a class="history-view-link"
+                                       href="{{ url_for('mock_detail', mock_id=mock.id) }}"
+                                       data-mock-view="{{ mock.id }}"
+                                       aria-label="View details: {{ mock.mock_name }}">
+                                        {{ mock.mock_name }}
+                                    </a>
+
+                                </div>
+
+                            </td>
+                            <td>{{ mock.institute_name }}</td>
+
+                            <td>
+                                <span class="difficulty-label">
+                                    {{ mock.difficulty }}
+                                </span>
+                            </td>
+
+                            <td class="numeric-cell">
+                                <strong>
+                                    {{ mock.total }}/{{ max_total }}
+                                </strong>
+                            </td>
+
+                            <td class="numeric-cell">
+
+                                {% if mock.goal_total is none %}
+                                    —
+                                {% else %}
+                                    {{ mock.goal_total }}/{{ max_total }}
+                                    <span class="muted">({{ mock.goal_scope }}{% if mock.goal_scope == "General" %} fallback{% endif %})</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="numeric-cell">
+                                {% if mock.goal_gap is none %}
+
+                                    —
+
+                                {% elif mock.goal_gap > 0 %}
+
+                                    <span class="gap-positive">
+                                        +{{ mock.goal_gap }}
+                                    </span>
+
+                                {% elif mock.goal_gap < 0 %}
+
+                                    <span class="gap-negative">
+                                        {{ mock.goal_gap }}
+                                    </span>
+
+                                {% else %}
+                                    0
+                                {% endif %}
+                            </td>
+
+                            <td class="numeric-cell">
+                                {{ "—" if mock.goal_attainment is none else "%.2f%%"|format(mock.goal_attainment) }}
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% endif %}
+
+</section>
+
+{% if not filter_error and result_count >= 2 %}
+
+    <script src="{{ url_for('static', filename='js/history_comparison.js') }}"
+            defer></script>
+
+{% endif %}
+
+{% endblock %}

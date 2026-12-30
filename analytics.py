@@ -1,6 +1,7 @@
 from datetime import date
 from statistics import mean, median, stdev
 from fractions import Fraction
+from collections.abc import Mapping
 
 DIFFICULTIES = ("Easy", "Medium", "Hard")
 SECTION_ORDER = ("LR", "AR", "QA", "VARC")
@@ -255,11 +256,350 @@ def _prepare_goals(goals, *, pattern):
 
     return goal
 
+def _validate_goal_profiles(goal_profiles):
+    if not isinstance(goal_profiles, Mapping):
+        raise ValueError("Goal profiles must be a mapping.")
+
+    if any(
+        scope not in ("General", *DIFFICULTIES)
+        for scope in goal_profiles
+    ):
+        raise ValueError("Invalid goal profile scope.")
+
+def resolve_applicable_goal(difficulty, goal_profiles, *, pattern):
+    """Return a copy of the applicable current goal, or None."""
+
+    if pattern["id"] != "pattern2027":
+        raise ValueError(
+            "Analytics requires the active 2027 pattern."
+        )
+
+    if not isinstance(difficulty, str) or difficulty not in DIFFICULTIES:
+        raise ValueError("Invalid difficulty.")
+
+    _validate_goal_profiles(goal_profiles)
+
+    scope = difficulty
+    goal = goal_profiles.get(scope)
+
+    if goal is None:
+        scope = "General"
+        goal = goal_profiles.get(scope)
+
+    prepared = _prepare_goals(
+        goal,
+        pattern=pattern
+    )
+
+    if prepared is not None and prepared.get("goal_scope") != scope:
+        raise ValueError("Goal scope does not match its profile.")
+
+    return prepared
+
+def _target_metrics(marks, target):
+
+    positive_target = (
+        target is not None and target > 0
+    )
+
+    return {
+        "signed_gap": (
+            marks - target
+            if target is not None else None
+        ),
+
+        "improvement_needed": (
+            max(0, target - marks)
+            if positive_target else None
+        ),
+
+        "attainment_percent": (
+            100 * marks / target
+            if positive_target else None
+        ),
+
+        "goal_hit": (
+            marks >= target
+            if positive_target else None
+        )
+    }
+
+
+def evaluate_mock_goal(
+    mock,
+    goal_profiles,
+    *,
+    pattern
+):
+    """Evaluate one mock against its current applicable personal goal."""
+
+    row = prepare_mocks(
+        [mock],
+        pattern=pattern
+    )[0]
+
+    goal = resolve_applicable_goal(
+        row["difficulty"],
+        goal_profiles,
+        pattern=pattern
+    )
+
+    maxima = pattern["value"]["questions_and_max_marks"]
+
+    sections = {}
+
+    for section in SECTION_ORDER:
+
+        code = section.lower()
+
+        marks = row[f"{code}_marks"]
+
+        target = (
+            None
+            if goal is None
+            else goal[f"{code}_target"]
+        )
+
+        sections[section] = {
+            "maximum_marks": maxima[section],
+            "marks": marks,
+            "target": target,
+            **_target_metrics(marks, target)
+        }
+
+    goal_total = (
+        None
+        if goal is None
+        else sum(
+            item["target"]
+            for item in sections.values()
+        )
+    )
+
+    positive_sections = [
+        item
+        for item in sections.values()
+        if item["target"] is not None
+        and item["target"] > 0
+    ]
+
+    return {
+        "mock": row,
+
+        "goals": goal,
+
+        "goal_total": goal_total,
+
+        **_target_metrics(
+            row["total"],
+            goal_total
+        ),
+
+        "sections": sections,
+
+        "total_section_deficit": (
+            sum(
+                item["improvement_needed"]
+                for item in positive_sections
+            )
+            if positive_sections else None
+        ),
+
+        "all_positive_sections_hit": (
+            all(
+                item["goal_hit"]
+                for item in positive_sections
+            )
+            if positive_sections else None
+        )
+    }
+
 def _hit_rate(hits, count):
     if hits is None or count < 5:
         return None
 
     return 100 * hits / count
+
+def _goal_coverage(evaluations, *, section=None):
+    targets = [
+        item["goal_total"] if section is None
+        else item["sections"][section]["target"]
+        for item in evaluations
+    ]
+
+    defined = sum(
+        target is not None
+        for target in targets
+    )
+
+    positive = sum(
+        target is not None and target > 0
+        for target in targets
+    )
+
+    return {
+        "defined": defined,
+
+        "positive": positive,
+
+        "zero": defined - positive,
+
+        "missing": len(evaluations) - defined,
+
+        "fallback": sum(
+            item["goals"]["goal_scope"] == "General"
+            for item, target in zip(evaluations, targets)
+            if target is not None
+        )
+    }
+
+def combined_goal_summary(mocks, goal_profiles, *, pattern, defaults):
+    """Summarize raw scores and applicable current personal goals."""
+
+    rows = prepare_mocks(
+        mocks,
+        pattern=pattern
+    )
+
+    _validate_goal_profiles(goal_profiles)
+
+    window = defaults["window"]
+    recent_rows = rows[-window:]
+
+    evaluations = [
+        evaluate_mock_goal(
+            row,
+            goal_profiles,
+            pattern=pattern
+        )
+        for row in rows
+    ]
+
+    recent = evaluations[-window:]
+
+    defined_recent = [
+        item for item in recent
+        if item["goal_total"] is not None
+    ]
+
+    positive_history = [
+        item for item in evaluations
+        if item["goal_total"] is not None
+        and item["goal_total"] > 0
+    ]
+
+    positive_recent = [
+        item for item in defined_recent
+        if item["goal_total"] > 0
+    ]
+
+    score_total = sum(
+        item["mock"]["total"]
+        for item in positive_recent
+    )
+
+    target_total = sum(
+        item["goal_total"]
+        for item in positive_recent
+    )
+
+    eligible_count = len(positive_history)
+
+    hits = (
+        sum(
+            item["goal_hit"]
+            for item in positive_history
+        )
+        if positive_history else None
+    )
+
+    section_hits = (
+        sum(
+            item["all_positive_sections_hit"]
+            for item in positive_history
+        )
+        if positive_history else None
+    )
+
+    return {
+        "count": len(rows),
+        "recent_count": len(recent),
+
+        "recent_provisional": (
+            0 < len(rows) < window
+        ),
+
+        "date_range": _date_range(rows),
+
+        "recent_date_range": _date_range(recent_rows),
+
+        "coverage": _goal_coverage(evaluations),
+
+        "recent_coverage": _goal_coverage(recent),
+
+        "recent_mean": (
+            mean(
+                row["total"]
+                for row in recent_rows
+            )
+            if recent_rows else None
+        ),
+
+        "recent_goal_mean": (
+            mean(
+                item["goal_total"]
+                for item in defined_recent
+            )
+            if defined_recent else None
+        ),
+
+        "recent_goal_raw_mean": (
+            mean(
+                item["mock"]["total"]
+                for item in defined_recent
+            )
+            if defined_recent else None
+        ),
+
+        "signed_gap": (
+            mean(
+                item["signed_gap"]
+                for item in defined_recent
+            )
+            if defined_recent else None
+        ),
+
+        "recent_positive_score_total": score_total,
+
+        "recent_positive_target_total": target_total,
+
+        "improvement_needed": (
+            max(
+                0,
+                (target_total - score_total) / len(positive_recent)
+            )
+            if positive_recent else None
+        ),
+
+        "attainment_percent": (
+            100 * score_total / target_total
+            if target_total else None
+        ),
+
+        "hit_count": hits,
+
+        "hit_rate": _hit_rate(
+            hits,
+            eligible_count
+        ),
+
+        "all_positive_sections_hit_count": section_hits,
+
+        "all_positive_sections_hit_rate": _hit_rate(
+            section_hits,
+            eligible_count
+        )
+    }
 
 def goal_summary(mocks, goals, *, pattern, defaults):
     """Measure selected mock results against the current goal version."""
@@ -546,6 +886,181 @@ def section_summary(mocks, goals, *, pattern, defaults):
         "priorities": priorities,
         "total_section_deficit": total_section_deficit
     }
+
+def combined_section_summary(
+    mocks, goal_profiles, *, pattern, defaults
+):
+    """Summarize section performance against applicable current goals."""
+
+    rows = prepare_mocks(
+        mocks,
+        pattern=pattern
+    )
+
+    _validate_goal_profiles(goal_profiles)
+
+    # Preserve existing raw stats and strength/weakness ranking.
+
+    result = section_summary(
+        rows,
+        None,
+        pattern=pattern,
+        defaults=defaults
+    )
+
+    result.pop("goals")
+
+    evaluations = [
+        evaluate_mock_goal(
+            row,
+            goal_profiles,
+            pattern=pattern
+        )
+        for row in rows
+    ]
+
+    window = defaults["window"]
+
+    recent = evaluations[-window:]
+
+    for section, metrics in result["sections"].items():
+
+        # There is no single target across difficulty profiles.
+
+        metrics.pop("target")
+
+        history_items = [
+            item["sections"][section]
+            for item in evaluations
+        ]
+
+        recent_items = history_items[-window:]
+
+        defined_recent = [
+            item for item in recent_items
+            if item["target"] is not None
+        ]
+
+        positive_recent = [
+            item for item in defined_recent
+            if item["target"] > 0
+        ]
+
+        positive_history = [
+            item for item in history_items
+            if item["target"] is not None
+            and item["target"] > 0
+        ]
+
+        score_total = sum(
+            item["marks"]
+            for item in positive_recent
+        )
+
+        target_total = sum(
+            item["target"]
+            for item in positive_recent
+        )
+
+        deficit = (
+            max(
+                0,
+                (target_total - score_total)
+                / len(positive_recent)
+            )
+            if positive_recent else None
+        )
+
+        hits = (
+            sum(
+                item["goal_hit"]
+                for item in positive_history
+            )
+            if positive_history else None
+        )
+
+        metrics.update({
+
+            "coverage": _goal_coverage(
+                evaluations,
+                section=section
+            ),
+
+            "recent_coverage": _goal_coverage(
+                recent,
+                section=section
+            ),
+
+            "recent_goal_mean": (
+                mean(
+                    item["target"]
+                    for item in defined_recent
+                )
+                if defined_recent else None
+            ),
+
+            "recent_goal_raw_mean": (
+                mean(
+                    item["marks"]
+                    for item in defined_recent
+                )
+                if defined_recent else None
+            ),
+
+            "signed_gap": (
+                mean(
+                    item["signed_gap"]
+                    for item in defined_recent
+                )
+                if defined_recent else None
+            ),
+
+            "recent_positive_score_total": score_total,
+
+            "recent_positive_target_total": target_total,
+
+            "goal_attainment_percent": (
+                100 * score_total / target_total
+                if target_total else None
+            ),
+
+            "deficit": deficit,
+
+            "deficit_percent_maximum": (
+                100 * deficit / metrics["maximum_marks"]
+                if deficit is not None else None
+            ),
+
+            "hit_count": hits,
+
+            "hit_rate": _hit_rate(
+                hits,
+                len(positive_history)
+            )
+        })
+
+    available_deficits = {
+        section: item["deficit"]
+        for section, item in result["sections"].items()
+        if item["deficit"] is not None
+    }
+
+    result["priorities"] = sorted(
+        (
+            section
+            for section, deficit in available_deficits.items()
+            if deficit > 0
+        ),
+        key=available_deficits.get,
+        reverse=True
+    )
+
+    result["total_section_deficit"] = (
+        sum(available_deficits.values())
+        if available_deficits else None
+    )
+
+    return result
 
 def moving_average(mocks, *, pattern, defaults):
     """Return raw mock records with their trailing average and window."""
@@ -1457,6 +1972,181 @@ def generate_insights(mocks, goals, *, pattern, defaults, strategies):
             limitation=(
                 "Low variability does not imply high performance; "
                 "no validated good or bad threshold exists."
+            )
+        )
+
+    return result
+
+def compare_mocks(mocks, goals, *, pattern):
+    """Compare exactly two compatible results in chronological order."""
+
+    rows = prepare_mocks(
+        mocks,
+        pattern=pattern
+    )
+
+    if len(rows) != 2:
+        raise ValueError(
+            "Exactly two distinct mocks are required."
+        )
+
+    mock_a, mock_b = rows
+
+    goal = _prepare_goals(
+        goals,
+        pattern=pattern
+    )
+
+    maxima = pattern["value"]["questions_and_max_marks"]
+    max_total = pattern["value"]["marks"]
+
+    sections = {}
+
+    for section in SECTION_ORDER:
+
+        code = section.lower()
+
+        a_marks = mock_a[f"{code}_marks"]
+        b_marks = mock_b[f"{code}_marks"]
+
+        target = (
+            None if goal is None
+            else goal[f"{code}_target"]
+        )
+
+        sections[section] = {
+            "maximum": maxima[section],
+            "a_marks": a_marks,
+            "b_marks": b_marks,
+            "change": b_marks - a_marks,
+            "target": target,
+            "a_gap": (
+                None if target is None
+                else a_marks - target
+            ),
+            "b_gap": (
+                None if target is None
+                else b_marks - target
+            )
+        }
+
+    goal_total = (
+        None if goal is None
+        else sum(
+            goal[f"{section.lower()}_target"]
+            for section in SECTION_ORDER
+        )
+    )
+
+    total_change = mock_b["total"] - mock_a["total"]
+
+    return {
+        "mock_a": mock_a,
+        "mock_b": mock_b,
+        "sections": sections,
+        "max_total": max_total,
+        "total_change": total_change,
+        "percentage_point_change": (
+            100 * total_change / max_total
+        ),
+        "goal_total": goal_total,
+        "a_goal_gap": (
+            None if goal_total is None
+            else mock_a["total"] - goal_total
+        ),
+        "b_goal_gap": (
+            None if goal_total is None
+            else mock_b["total"] - goal_total
+        )
+    }
+
+def _compare_goal_metrics(a, b, *, target_key):
+    """Compare two evaluations, preserving unavailable values."""
+
+    def change(key):
+
+        left = a[key]
+        right = b[key]
+
+        if left is None or right is None:
+            return None
+
+        return right - left
+
+    return {
+        "a_target": a[target_key],
+
+        "b_target": b[target_key],
+
+        "target_change": change(target_key),
+
+        "a_gap": a["signed_gap"],
+
+        "b_gap": b["signed_gap"],
+
+        "gap_change": change("signed_gap"),
+
+        "a_attainment_percent": a["attainment_percent"],
+
+        "b_attainment_percent": b["attainment_percent"],
+
+        "attainment_point_change": change(
+            "attainment_percent"
+        )
+    }
+
+
+def compare_mocks_with_profiles(
+    mocks, goal_profiles, *, pattern
+):
+    """Compare two chronological mocks against their own current goals."""
+
+    result = compare_mocks(
+        mocks,
+        None,
+        pattern=pattern
+    )
+
+    a = evaluate_mock_goal(
+        result["mock_a"],
+        goal_profiles,
+        pattern=pattern
+    )
+
+    b = evaluate_mock_goal(
+        result["mock_b"],
+        goal_profiles,
+        pattern=pattern
+    )
+
+    # Remove fields that assume one shared target.
+
+    result.pop("goal_total")
+    result.pop("a_goal_gap")
+    result.pop("b_goal_gap")
+
+    result["a_goals"] = a["goals"]
+    result["b_goals"] = b["goals"]
+
+    result["overall_goal"] = _compare_goal_metrics(
+        a,
+        b,
+        target_key="goal_total"
+    )
+
+    for section, metrics in result["sections"].items():
+
+        metrics.pop("target")
+
+        metrics["percentage_point_change"] = (
+            100 * metrics["change"] / metrics["maximum"]
+        )
+
+        metrics.update(
+            _compare_goal_metrics(
+                a["sections"][section],
+                b["sections"][section],
+                target_key="target"
             )
         )
 

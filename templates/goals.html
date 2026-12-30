@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="detail-layout">
+
+    <nav id="goal-profile-navigation"
+         class="form-actions"
+         aria-label="Goal profiles">
+
+        {% for profile in goal_profiles %}
+
+            <a class="{{ 'button-primary' if profile == goal_profile else 'button-secondary' }}"
+               href="{{ url_for('goals_page', profile=profile) }}"
+               data-goal-profile="{{ profile }}"
+               {% if profile == goal_profile %}aria-current="page"{% endif %}>{{ profile }}</a>
+
+        {% endfor %}
+
+    </nav>
+
+<section class="panel" aria-labelledby="goals-heading">
+
+    <h2 id="goals-heading">Current {% if goal_profile != "General" %}{{ goal_profile }} {% endif %}goals</h2>
+
+    {% if goal_profile != "General" %}
+
+        <p class="muted">
+            Changes made here apply only to the {{ goal_profile }} profile.
+        </p>
+
+    {% else %}
+
+        <p class="muted">
+            This view evaluates General targets across all mock difficulties.
+        </p>
+
+    {% endif %}
+
+    {% if saved %}
+
+        <p id="goals-saved" role="status">
+            Goals saved successfully.
+        </p>
+
+    {% endif %}
+
+    <p class="muted">
+        MAH MBA/MMS CET {{ exam_year }} · Full mock · {{ max_total }} marks
+    </p>
+
+    {% if summary.goals is none %}
+
+        {% if goal_profile == "General" %}
+
+            <p id="goals-empty">
+                No goals set. Set section targets to measure your progress.
+            </p>
+
+        {% else %}
+
+            <p id="goals-empty">
+                No {{ goal_profile }} goals saved.
+            </p>
+
+            {% if fallback_goal is not none %}
+
+                <p id="goals-fallback" class="muted">
+                    General fallback: {{ fallback_total }}/{{ max_total }} ·
+                    LR {{ fallback_goal.lr_target }} ·
+                    AR {{ fallback_goal.ar_target }} ·
+                    QA {{ fallback_goal.qa_target }} ·
+                    VARC {{ fallback_goal.varc_target }}.
+
+                    These are applicable fallback targets,
+                    not saved {{ goal_profile }} targets.
+                </p>
+
+            {% else %}
+
+                <p id="goals-no-fallback" class="muted">
+                    No General fallback is available.
+                </p>
+
+            {% endif %}
+
+        {% endif %}
+
+    {% endif %}
+
+    <dl class="metric-grid">
+
+        <div class="stat-card">
+            <dt>Current total target</dt>
+            <dd id="goals-total">{% if goal_total is none %}Not set{% else %}{{ goal_total }}/{{ max_total }}{% endif %}</dd>
+        </div>
+
+        <div class="stat-card">
+            <dt>Target percentage of maximum</dt>
+            <dd id="goals-percent">{{ "—" if goal_percent is none else "%.2f%%"|format(goal_percent) }}</dd>
+        </div>
+
+    </dl>
+
+    {% if summary.goals is not none %}
+
+        <dl class="detail-metadata">
+
+            <div>
+                <dt>Effective from (UTC)</dt>
+                <dd id="goals-effective-at">{{ summary.goals.effective_at }}</dd>
+            </div>
+
+        </dl>
+
+    {% endif %}
+
+    <h3>Section targets and recent performance</h3>
+
+    {% if summary.recent_count %}
+
+        <p id="goals-sample" class="muted">
+            Latest {{ summary.recent_count }} of {{ summary.count }} mock{% if summary.count != 1 %}s{% endif %} ·
+            {{ summary.recent_date_range[0] }} to {{ summary.recent_date_range[1] }} · {% if goal_profile == "General" %}All institutes and difficulties{% else %}All institutes · {{ goal_profile }} mocks only{% endif %}
+        </p>
+
+        {% if summary.recent_provisional %}
+
+            <p id="goals-provisional" class="muted">
+                Provisional: fewer than {{ window }} mocks available.
+            </p>
+
+        {% endif %}
+
+    {% else %}
+
+        <p id="goals-no-mocks" class="muted">
+            No mock results yet.
+        </p>
+
+    {% endif %}
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Current section targets and recent means"
+         tabindex="0">
+
+        <table id="goals-table" class="history-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">Maximum marks</th>
+                    <th scope="col">Current target</th>
+                    <th scope="col">Recent mean</th>
+                    <th scope="col">Gap (marks)</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for section in sections %}
+
+                    <tr>
+
+                        <th scope="row">
+                            {{ section.code|upper }} — {{ section.name }}
+                        </th>
+
+                        <td>{{ section.maximum }}</td>
+
+                        <td id="goals-{{ section.code }}-target">{% if section.target is none %}—{% else %}{{ section.target }}/{{ section.maximum }}{% endif %}</td>
+
+                        <td id="goals-{{ section.code }}-mean">{{ "—" if section.recent_mean is none else "%.2f"|format(section.recent_mean) }}</td>
+
+                        <td id="goals-{{ section.code }}-gap">{% if section.gap is none %}—{% elif section.gap > 0 %}{{ "%+.2f"|format(section.gap) }}{% else %}{{ "%.2f"|format(section.gap) }}{% endif %}</td>
+
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="muted detail-gap-note">
+
+        Gap = recent mean − current target.
+        A dash means unavailable.
+
+        A zero target means no positive goal for that section.
+
+        {% if goal_profile != "General"
+              and summary.goals is none
+              and fallback_goal is not none %}
+
+            This table shows only saved {{ goal_profile }} targets.
+            General fallback targets are listed above.
+
+        {% endif %}
+
+    </p>
+
+</section>
+
+<form id="goals-form"
+      class="entry-form"
+      method="post"
+      action="{{ url_for('goals_page') if goal_profile == 'General' else url_for('goals_page', profile=goal_profile) }}"
+      data-max-total="{{ max_total }}">
+
+    <input type="hidden"
+           id="goals-csrf-token"
+           name="csrf_token"
+           value="{{ csrf_token }}">
+
+    <input type="hidden"
+       id="goals-scope"
+       name="goal_scope"
+       value="{{ goal_profile }}">
+
+    <section class="panel"
+         aria-labelledby="goals-form-heading">
+
+        <h2 id="goals-form-heading">
+            Set {% if goal_profile != "General" %}{{ goal_profile }} {% endif %}section targets
+        </h2>
+
+        {% if error %}
+
+            <div id="goals-form-error"
+                class="form-error"
+                role="alert">
+
+                {{ error }}
+
+            </div>
+
+        {% endif %}
+
+        <div class="form-grid">
+
+            {% for section in sections %}
+
+                {% set field = section.code ~ '_target' %}
+
+                <div class="form-field">
+
+                    <label for="{{ field }}">
+                        {{ section.code|upper }} — {{ section.name }}
+                        (max {{ section.maximum }})
+                    </label>
+
+                    <input type="number"
+                           id="{{ field }}"
+                           name="{{ field }}"
+                           value="{{ form_values.get(field, '') if form_values is not none else ('' if section.target is none else section.target) }}"
+                           min="0"
+                           max="{{ section.maximum }}"
+                           step="1"
+                           inputmode="numeric"
+                           aria-describedby="{{ field }}-error"
+                           data-goal-target
+                           required>
+
+                    <small id="{{ field }}-error"
+                           class="field-error"
+                           hidden></small>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+        <div class="score-preview">
+
+            <div class="score-preview-row">
+
+                <label for="goals-preview-total">
+                    Proposed total target
+                </label>
+
+                <strong>
+                    <output id="goals-preview-total">—</output>/{{ max_total }}
+                </strong>
+
+            </div>
+
+            <div class="score-preview-row">
+
+                <label for="goals-preview-percent">
+                    Target percentage of maximum
+                </label>
+
+                <strong>
+                    <output id="goals-preview-percent">—</output>
+                </strong>
+
+            </div>
+
+            <p id="goals-preview-message"
+               class="muted">
+
+                Enter all four valid section targets
+                to calculate the total.
+
+            </p>
+
+        </div>
+
+    </section>
+
+    <div class="form-actions">
+
+        <p class="muted">
+            Each save creates a new goal version.
+            Previous versions are preserved.
+        </p>
+
+        <button id="goals-save"
+                class="button-primary"
+                type="submit"
+                disabled>Save Goals</button>
+
+    </div>
+
+</form>
+
+<section class="panel" aria-labelledby="goal-history-heading">
+
+    <h2 id="goal-history-heading">{% if goal_profile == "General" %}Goal history{% else %}{{ goal_profile }} goal history{% endif %}</h2>
+
+    <p class="muted" id="goal-history-count">
+        {{ goal_history|length }} saved version{% if goal_history|length != 1 %}s{% endif %}
+    </p>
+
+    {% if goal_history %}
+
+        <p class="muted">
+            Newest first. Previous versions are read-only
+            reference records.
+        </p>
+
+        <div class="table-scroll"
+             role="region"
+             aria-label="Saved goal versions"
+             tabindex="0">
+
+            <table id="goal-history-table"
+                   class="history-table">
+
+                <thead>
+
+                    <tr>
+                        <th scope="col">Version</th>
+                        <th scope="col">Effective from (UTC)</th>
+                        <th scope="col">LR</th>
+                        <th scope="col">AR</th>
+                        <th scope="col">QA</th>
+                        <th scope="col">VARC</th>
+                        <th scope="col">Total target</th>
+                        <th scope="col">Target percentage</th>
+                        <th scope="col">Status</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for version in goal_history %}
+
+                        <tr data-goal-version-id="{{ version.id }}">
+
+                            <th scope="row">
+                                #{{ version.id }}
+                            </th>
+
+                            <td>
+                                <time datetime="{{ version.effective_at }}">{{ version.effective_at }}</time>
+                            </td>
+
+                            <td>{{ version.lr_target }}</td>
+
+                            <td>{{ version.ar_target }}</td>
+
+                            <td>{{ version.qa_target }}</td>
+
+                            <td>{{ version.varc_target }}</td>
+
+                            <td>
+                                {{ version.total }}/{{ max_total }}
+                            </td>
+
+                            <td>
+                                {{ "%.2f%%"|format(version.percent) }}
+                            </td>
+
+                            <td>
+
+                                {% if loop.first %}
+
+                                    <strong>Current</strong>
+
+                                {% else %}
+
+                                    Previous
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <p id="goal-history-empty" class="muted">
+            No saved goal versions yet.
+        </p>
+
+    {% endif %}
+
+</section>
+
+</div>
+
+<script src="{{ url_for('static', filename='js/goals_form.js') }}"
+        defer></script>
+
+{% endblock %}

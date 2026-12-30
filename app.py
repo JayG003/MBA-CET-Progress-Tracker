@@ -1,26 +1,70 @@
 import sqlite3
 import sys
 import secrets
+import hashlib
+import json
 
 from pathlib import Path
+from contextlib import closing
+from datetime import date
+
 from flask import (
     Flask,
     redirect,
     render_template,
     request,
+    session,
     url_for
 )
+
 from waitress import serve
 
-from database import init_db
+from database import (
+    init_db,
+    GOAL_SCOPES,
+    connect_db,
+    list_institutes,
+    get_or_create_institute,
+    list_mocks,
+    get_current_goals,
+    list_goal_versions,
+    save_goals,
+    get_mock,
+    create_mock,
+    update_mock,
+    delete_mock,
+    DuplicateMockError,
+    MAX_MOCK_NAME_LENGTH,
+    MAX_INSTITUTE_NAME_LENGTH,
+    MAX_NOTES_LENGTH
+)
+
 from knowledge import (
     KnowledgeValidationError,
     get_active_pattern,
+    get_analysis_defaults,
     load_knowledge
 )
 from theme_manager import ThemeManager
 
+from analytics import (
+    prepare_mocks,
+    evaluate_mock_goal,
+    goal_summary,
+    compare_mocks_with_profiles,
+    section_summary
+)
+
 APP_VERSION = "0.1.0"
+
+MAX_SQLITE_ID = 2**63 - 1
+
+SECTION_NAMES = {
+    "LR": "Logical Reasoning",
+    "AR": "Abstract Reasoning",
+    "QA": "Quantitative Aptitude",
+    "VARC": "Verbal Ability & Reading Comprehension"
+}
 
 NAVIGATION = (
     ("dashboard", "Dashboard"),
@@ -31,6 +75,15 @@ NAVIGATION = (
     ("settings_page", "Settings")
 )
 
+HISTORY_QUERY_FIELDS = (
+    "q",
+    "institute",
+    "difficulty",
+    "date_from",
+    "date_to",
+    "recent",
+    "sort"
+)
 
 def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
     project_root = Path(__file__).resolve().parent
@@ -73,15 +126,44 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
     app.config["DATABASE_PATH"] = db_path
     app.extensions["knowledge"] = knowledge
     app.extensions["theme_manager"] = theme_manager
-    csrf_token = secrets.token_urlsafe(32)
+    app.config.update(
+        SECRET_KEY=secrets.token_bytes(32),
+        SESSION_COOKIE_NAME="mba_cet_tracker_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict"
+    )
+
+    def get_csrf_token():
+        token = session.get("csrf_token")
+
+        if not isinstance(token, str) or not token:
+            token = secrets.token_urlsafe(32)
+            session["csrf_token"] = token
+
+        return token
+
+    def valid_csrf_token():
+        tokens = request.form.getlist("csrf_token")
+        expected = session.get("csrf_token")
+
+        return (
+            isinstance(expected, str)
+            and bool(expected)
+            and len(tokens) == 1
+            and secrets.compare_digest(
+                tokens[0].encode("utf-8"),
+                expected.encode("utf-8")
+            )
+        )
 
     @app.context_processor
     def shared_layout():
         return {
             "navigation": NAVIGATION,
+            "history_query_fields": HISTORY_QUERY_FIELDS,
             "active_theme": theme_manager.get_active_theme(),
             "themes": theme_manager.list_themes(),
-            "csrf_token": csrf_token,
+            "csrf_token": get_csrf_token(),
             "version": APP_VERSION
         }
 
@@ -92,20 +174,1146 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
             page_title="Dashboard"
         )
 
-    @app.get("/mocks/add")
-    def add_mock():
+    # @app.get("/mocks/add")
+
+    mark_fields = {
+        f"{section.lower()}_marks": maximum
+        for section, maximum in section_maxima.items()
+    }
+
+    mock_fields = (
+        "mock_name",
+        "institute_name",
+        "test_date",
+        "difficulty",
+        *mark_fields,
+        "notes",
+        "confirm_format"
+    )
+
+    def render_mock_form(
+        values=None,
+        error=None,
+        status=200,
+        duplicate_token=None,
+        duplicate_matches=(),
+        edit_mock_id=None
+    ):
+
+        today = date.today().isoformat()
+
+        if values is None:
+            values = {"test_date": today}
+
+        try:
+            with closing(connect_db(db_path)) as conn:
+                institutes = list_institutes(conn)
+
+        except sqlite3.Error:
+            app.logger.exception("Unable to load institutes.")
+
+            institutes = []
+
+            if status == 200:
+                error = "Unable to load institutes. Please try again."
+                status = 503
+
         return render_template(
-            "placeholder.html",
-            page_title="Add Mock",
-            placeholder_message="Mock test entry is not implemented yet."
+            "mock_form.html",
+            page_title="Edit Mock" if edit_mock_id is not None else "Add Mock",
+            edit_mock_id=edit_mock_id,
+            record_mock_id=edit_mock_id,
+            form_action=(
+                url_for("edit_mock", mock_id=edit_mock_id)
+                if edit_mock_id is not None
+                else url_for("add_mock")
+            ),
+            cancel_url=(
+                url_for("mock_detail", mock_id=edit_mock_id)
+                if edit_mock_id is not None
+                else url_for("mock_history")
+            ),
+            exam_year=pattern["exam_year"],
+            today=today,
+            section_maxima=section_maxima,
+            section_names=SECTION_NAMES,
+            max_total=pattern["value"]["marks"],
+            institutes=institutes,
+            max_mock_name_length=MAX_MOCK_NAME_LENGTH,
+            max_institute_name_length=MAX_INSTITUTE_NAME_LENGTH,
+            max_notes_length=MAX_NOTES_LENGTH,
+            form_values=values,
+            error=error,
+            duplicate_token=duplicate_token,
+            duplicate_matches=duplicate_matches
+        ), status
+
+    def validate_mock_form(values):
+
+        errors = []
+
+        for field in mock_fields:
+
+            count = len(request.form.getlist(field))
+
+            if field == "notes" and count == 0:
+                continue
+
+            if count != 1:
+                errors.append(
+                    f"Provide exactly one value for {field.replace('_', ' ')}."
+                )
+
+        if errors:
+            raise ValueError(" ".join(errors))
+
+        mock_name = values["mock_name"].strip()
+        institute_name = values["institute_name"].strip()
+
+        if not 1 <= len(mock_name) <= MAX_MOCK_NAME_LENGTH:
+            errors.append(
+                f"Mock name must contain 1 to "
+                f"{MAX_MOCK_NAME_LENGTH} characters."
+            )
+
+        if not 1 <= len(institute_name) <= MAX_INSTITUTE_NAME_LENGTH:
+            errors.append(
+                f"Institute name must contain 1 to "
+                f"{MAX_INSTITUTE_NAME_LENGTH} characters."
+            )
+
+        try:
+            parsed_date = date.fromisoformat(
+                values["test_date"]
+            )
+
+            if (
+                parsed_date.isoformat() != values["test_date"]
+                or parsed_date > date.today()
+            ):
+                raise ValueError
+
+        except ValueError:
+            errors.append(
+                "Enter a valid test date that is not in the future."
+            )
+
+        if values["difficulty"] not in ("Easy", "Medium", "Hard"):
+            errors.append("Select a valid difficulty.")
+
+        if values["confirm_format"] != "1":
+            errors.append(
+                "Confirm the full 2027 examination format."
+            )
+
+        if len(values["notes"]) > MAX_NOTES_LENGTH:
+            errors.append(
+                f"Notes must contain at most "
+                f"{MAX_NOTES_LENGTH} characters."
+            )
+
+        marks = {}
+
+        for field, maximum in mark_fields.items():
+
+            value = values[field]
+
+            try:
+                score = (
+                    int(value)
+                    if value.isascii() and value.isdecimal()
+                    else -1
+                )
+
+            except ValueError:
+                score = -1
+
+            if not 0 <= score <= maximum:
+
+                errors.append(
+                    f"{field.replace('_', ' ').upper()} "
+                    f"must be a whole number from 0 to {maximum}."
+                )
+
+            else:
+                marks[field] = score
+
+        if errors:
+            raise ValueError(" ".join(errors))
+
+        mock_data = {
+            "mock_name": mock_name,
+            "test_date": values["test_date"],
+            "difficulty": values["difficulty"],
+            "pattern_id": pattern["id"],
+            "notes": values["notes"],
+            **marks
+        }
+
+        return institute_name, mock_data
+
+    class StaleDuplicateConfirmation(ValueError):
+        pass
+
+    def duplicate_fingerprint(mock_data, matches):
+
+        payload = json.dumps(
+            {
+                "submission": mock_data,
+                "matches": matches
+            },
+            sort_keys=True,
+            separators=(",", ":")
         )
+
+        return hashlib.sha256(
+            payload.encode("utf-8")
+        ).hexdigest()
+
+    @app.route("/mocks/add", methods=["GET", "POST"])
+    def add_mock():
+
+        if request.method == "GET":
+            return render_mock_form()
+
+        values = {
+            field: request.form.get(field, "")
+            for field in mock_fields
+        }
+
+        if not valid_csrf_token():
+
+            return render_mock_form(
+                values,
+                error="Invalid form token. Reload the form and try again.",
+                status=403
+            )
+
+        confirmation_tokens = request.form.getlist(
+            "duplicate_token"
+        )
+
+        pending = session.pop(
+            "pending_duplicate_mock",
+            None
+        )
+
+        if confirmation_tokens:
+
+            if (
+                len(confirmation_tokens) != 1
+                or not isinstance(pending, dict)
+                or not isinstance(pending.get("token"), str)
+                or not secrets.compare_digest(
+                    confirmation_tokens[0].encode("utf-8"),
+                    pending["token"].encode("utf-8")
+                )
+            ):
+                return render_mock_form(
+                    values,
+                    error=(
+                        "Duplicate confirmation is invalid or outdated. "
+                        "Select Save Mock to review the result again."
+                    ),
+                    status=409
+                )
+
+        try:
+            institute_name, mock_data = validate_mock_form(
+                values
+            )
+
+        except ValueError as error:
+
+            return render_mock_form(
+                values,
+                error=str(error),
+                status=400
+            )
+
+        duplicate_matches = []
+        fingerprint = None
+
+        try:
+            with closing(connect_db(db_path)) as conn:
+
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+
+                    mock_data["institute_id"] = (
+                        get_or_create_institute(
+                            conn,
+                            institute_name
+                        )
+                    )
+
+                    try:
+                        create_mock(
+                            conn,
+                            mock_data,
+                            section_maxima=section_maxima,
+                            confirm_format=True
+                        )
+
+                    except DuplicateMockError as duplicate:
+
+                        duplicate_matches = prepare_mocks(
+                            [
+                                get_mock(conn, mock_id)
+                                for mock_id in duplicate.existing_ids
+                            ],
+                            pattern=pattern
+                        )
+
+                        fingerprint = duplicate_fingerprint(
+                            mock_data,
+                            duplicate_matches
+                        )
+
+                        if not confirmation_tokens:
+                            raise
+
+                        if pending.get("fingerprint") != fingerprint:
+                            raise StaleDuplicateConfirmation
+
+                        create_mock(
+                            conn,
+                            mock_data,
+                            section_maxima=section_maxima,
+                            confirm_format=True,
+                            allow_duplicate=True
+                        )
+
+                    else:
+
+                        if confirmation_tokens:
+
+                            # Original duplicate no longer exists.
+                            # Roll back and require a new submission.
+                            raise StaleDuplicateConfirmation
+
+        except DuplicateMockError:
+
+            token = secrets.token_urlsafe(32)
+
+            session["pending_duplicate_mock"] = {
+                "token": token,
+                "fingerprint": fingerprint
+            }
+
+            return render_mock_form(
+                values,
+                error=(
+                    "A probable duplicate mock exists. "
+                    "No new result was saved."
+                ),
+                status=409,
+                duplicate_token=token,
+                duplicate_matches=duplicate_matches
+            )
+
+        except StaleDuplicateConfirmation:
+
+            return render_mock_form(
+                values,
+                error=(
+                    "The submitted mock or matching records have changed. "
+                    "Select Save Mock to review the result again."
+                ),
+                status=409
+            )
+
+        except ValueError:
+
+            return render_mock_form(
+                values,
+                error="The mock data is invalid. Review your entries.",
+                status=400
+            )
+
+        except sqlite3.Error:
+
+            app.logger.exception("Unable to save mock result.")
+
+            return render_mock_form(
+                values,
+                error="Unable to save mock result. Please try again.",
+                status=503
+            )
+
+        return redirect(
+            url_for("mock_history"),
+            code=303
+        )
+
+    def parse_comparison_ids(values):
+
+        if (
+            len(values) != 2
+            or any(
+                not value.isascii()
+                or not value.isdecimal()
+                or len(value) > 19
+                for value in values
+            )
+        ):
+            raise ValueError(
+                "Select exactly two different valid mock IDs."
+            )
+
+        ids = [int(value) for value in values]
+
+        if (
+            ids[0] == ids[1]
+            or any(
+                not 1 <= mock_id <= MAX_SQLITE_ID
+                for mock_id in ids
+            )
+        ):
+            raise ValueError(
+                "Select exactly two different valid mock IDs."
+            )
+
+        return ids
 
     @app.get("/mocks")
     def mock_history():
+
+        filters = {
+            name: request.args.get(name, "").strip()
+            for name in HISTORY_QUERY_FIELDS
+            if name != "sort"
+        }
+
+        try:
+            with closing(connect_db(db_path)) as conn:
+                with conn:
+                    conn.execute("BEGIN")
+
+                    records = list_mocks(conn)
+                    institutes = list_institutes(conn)
+
+                    goal_profiles = {
+                        scope: get_current_goals(
+                            conn,
+                            pattern["id"],
+                            goal_scope=scope
+                        )
+                        for scope in GOAL_SCOPES
+                    }
+
+                    goals = goal_profiles["General"]
+
+            mocks = prepare_mocks(
+                records,
+                pattern=pattern
+            )
+
+            goal_total = goal_summary(
+                [],
+                goals,
+                pattern=pattern,
+                defaults=get_analysis_defaults(knowledge)
+            )["goal_total"]
+
+            for mock in mocks:
+
+                evaluation = evaluate_mock_goal(
+                    mock,
+                    goal_profiles,
+                    pattern=pattern
+                )
+
+                applicable_goal = evaluation["goals"]
+
+                mock.update(
+                    goal_total=evaluation["goal_total"],
+                    goal_scope=(
+                        applicable_goal["goal_scope"]
+                        if applicable_goal is not None else None
+                    ),
+                    goal_gap=evaluation["signed_gap"],
+                    goal_attainment=evaluation["attainment_percent"]
+                )
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception("Unable to load mock history.")
+
+            return render_template(
+                "placeholder.html",
+                page_title="Mock History",
+                placeholder_message=(
+                    "Unable to load mock history. Please try again."
+                )
+            ), 503
+
+        total_count = len(mocks)
+
+        all_mock_ids = {
+            mock["id"]
+            for mock in mocks
+        }
+
+        institute_ids = {
+            str(institute["id"])
+            for institute in institutes
+        }
+
+        difficulties = ("Easy", "Medium", "Hard")
+        recent_options = ("3", "5", "10")
+
+        sort_options = {
+            "newest": "Newest first",
+            "oldest": "Oldest first",
+            "highest": "Highest score",
+            "lowest": "Lowest score"
+        }
+
+        sort_order = request.args.get("sort", "newest").strip() or "newest"
+
+        date_from = filters["date_from"]
+        date_to = filters["date_to"]
+
+        filter_error = None
+
+        if (
+            any(
+                len(request.args.getlist(name)) > 1
+                for name in filters
+            )
+            or len(request.args.getlist("sort")) > 1
+            or sort_order not in sort_options
+            or (
+                filters["institute"]
+                and filters["institute"] not in institute_ids
+            )
+            or (
+                filters["difficulty"]
+                and filters["difficulty"] not in difficulties
+            )
+            or (
+                filters["recent"]
+                and filters["recent"] not in recent_options
+            )
+        ):
+            filter_error = (
+                "Invalid history filters. Select valid filter options "
+                "and submit each filter only once."
+            )
+
+        if filter_error is None:
+
+            try:
+                for value in (date_from, date_to):
+
+                    if value and date.fromisoformat(value).isoformat() != value:
+                        raise ValueError("Invalid date format.")
+
+            except ValueError:
+                filter_error = (
+                    "Invalid date range. Enter valid dates in YYYY-MM-DD format."
+                )
+
+            else:
+                if date_from and date_to and date_from > date_to:
+                    filter_error = (
+                        "From date must be on or before To date."
+                    )
+
+        if filter_error:
+            mocks = []
+
+        else:
+            search = filters["q"].casefold()
+
+            if search:
+                mocks = [
+                    mock for mock in mocks
+                    if (
+                        search in mock["mock_name"].casefold()
+                        or search in mock["institute_name"].casefold()
+                    )
+                ]
+
+            if filters["institute"]:
+                mocks = [
+                    mock for mock in mocks
+                    if str(mock["institute_id"]) == filters["institute"]
+                ]
+
+            if filters["difficulty"]:
+                mocks = [
+                    mock for mock in mocks
+                    if mock["difficulty"] == filters["difficulty"]
+                ]
+
+            if date_from:
+                mocks = [
+                    mock for mock in mocks
+                    if mock["test_date"] >= date_from
+                ]
+
+            if date_to:
+                mocks = [
+                    mock for mock in mocks
+                    if mock["test_date"] <= date_to
+                ]
+
+            if filters["recent"]:
+                recent_count = int(filters["recent"])
+                mocks = mocks[-recent_count:]
+
+        if sort_order == "oldest":
+            display_mocks = list(mocks)
+
+        else:
+            display_mocks = list(reversed(mocks))
+
+            if sort_order in ("highest", "lowest"):
+                display_mocks.sort(
+                    key=lambda mock: mock["total"],
+                    reverse=(sort_order == "highest")
+                )
+
+        comparison = None
+        comparison_error = None
+        comparison_status = 200
+
+        comparison_values = request.args.getlist("compare")
+
+        if comparison_values and not filter_error:
+
+            try:
+                selected_ids = parse_comparison_ids(
+                    comparison_values
+                )
+
+            except ValueError as error:
+
+                comparison_error = str(error)
+                comparison_status = 400
+
+            else:
+
+                if any(
+                    mock_id not in all_mock_ids
+                    for mock_id in selected_ids
+                ):
+                    comparison_error = (
+                        "Selected mock result not found."
+                    )
+
+                    comparison_status = 404
+
+                else:
+
+                    visible = {
+                        mock["id"]: mock
+                        for mock in display_mocks
+                    }
+
+                    if any(
+                        mock_id not in visible
+                        for mock_id in selected_ids
+                    ):
+                        comparison_error = (
+                            "Selected mocks are not in the current filtered results."
+                        )
+
+                        comparison_status = 400
+
+                    else:
+
+                        try:
+
+                            comparison = compare_mocks_with_profiles(
+                                [
+                                    visible[mock_id]
+                                    for mock_id in selected_ids
+                                ],
+                                goal_profiles,
+                                pattern=pattern
+                            )
+
+                        except ValueError:
+
+                            app.logger.exception(
+                                "Unable to compare mock results."
+                            )
+
+                            comparison_error = (
+                                "Unable to compare mock results. "
+                                "Please try again."
+                            )
+
+                            comparison_status = 503
+
+        comparison_back_url = url_for(
+            "mock_history",
+            **{
+                name: request.args.get(name)
+                for name in HISTORY_QUERY_FIELDS
+                if request.args.getlist(name)
+            }
+        )
+
         return render_template(
-            "placeholder.html",
+            "history.html",
             page_title="Mock History",
-            placeholder_message="Mock test history is not implemented yet."
+            mocks=display_mocks,
+            result_count=len(mocks),
+            total_count=total_count,
+            filters=filters,
+            filters_active=any(filters.values()),
+            institutes=institutes,
+            difficulties=difficulties,
+            recent_options=recent_options,
+            sort_options=sort_options,
+            sort_order=sort_order,
+            filter_error=filter_error,
+            goal_total=goal_total,
+            comparison=comparison,
+            comparison_error=comparison_error,
+            comparison_back_url=comparison_back_url,
+            max_total=pattern["value"]["marks"]
+        ), 400 if filter_error else comparison_status
+
+    @app.get("/mocks/<int:mock_id>")
+    def mock_detail(mock_id):
+
+        try:
+            record = None
+
+            if 1 <= mock_id <= MAX_SQLITE_ID:
+
+                with closing(connect_db(db_path)) as conn:
+
+                    with conn:
+
+                        conn.execute("BEGIN")
+
+                        record = get_mock(conn, mock_id)
+
+                        if record is not None:
+
+                            goal_profiles = {
+                                scope: get_current_goals(
+                                    conn,
+                                    pattern["id"],
+                                    goal_scope=scope
+                                )
+                                for scope in GOAL_SCOPES
+                            }
+
+            if record is None:
+
+                return render_template(
+                    "placeholder.html",
+                    page_title="Mock Details",
+                    placeholder_message="Mock result not found."
+                ), 404
+
+            evaluation = evaluate_mock_goal(
+                record,
+                goal_profiles,
+                pattern=pattern
+            )
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception(
+                "Unable to load mock details."
+            )
+
+            return render_template(
+                "placeholder.html",
+                page_title="Mock Details",
+                placeholder_message=(
+                    "Unable to load mock details. Please try again."
+                )
+            ), 503
+
+        mock = evaluation["mock"]
+        goal = evaluation["goals"]
+
+        sections = []
+
+        for section, metrics in evaluation["sections"].items():
+
+            sections.append({
+                "code": section.lower(),
+                "name": SECTION_NAMES[section],
+                "marks": metrics["marks"],
+                "maximum": metrics["maximum_marks"],
+                "target": metrics["target"],
+                "gap": metrics["signed_gap"],
+                "attainment": metrics["attainment_percent"]
+            })
+
+        return render_template(
+            "mock_detail.html",
+            page_title="Mock Details",
+            record_mock_id=mock["id"],
+            mock=mock,
+            sections=sections,
+            exam_year=pattern["exam_year"],
+            max_total=pattern["value"]["marks"],
+            goal_scope=(
+                None if goal is None else goal["goal_scope"]
+            ),
+            goal_total=evaluation["goal_total"],
+            goal_gap=evaluation["signed_gap"],
+            goal_attainment=evaluation["attainment_percent"]
+        )
+
+    # Keep edit confirmations server-side so a used token cannot be replayed
+    # by restoring an earlier session cookie.
+    pending_edit_confirmations = {}
+
+    @app.route("/mocks/<int:mock_id>/edit", methods=["GET", "POST"])
+    def edit_mock(mock_id):
+
+        try:
+            record = None
+
+            if 1 <= mock_id <= MAX_SQLITE_ID:
+
+                with closing(connect_db(db_path)) as conn:
+                    record = get_mock(conn, mock_id)
+
+            if record is None:
+                return render_template(
+                    "placeholder.html",
+                    page_title="Edit Mock",
+                    placeholder_message="Mock result not found."
+                ), 404
+
+            mock = prepare_mocks(
+                [record],
+                pattern=pattern
+            )[0]
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception(
+                "Unable to load mock for editing."
+            )
+
+            return render_template(
+                "placeholder.html",
+                page_title="Edit Mock",
+                placeholder_message=(
+                    "Unable to load mock for editing. Please try again."
+                )
+            ), 503
+
+        if request.method == "GET":
+
+            values = {
+                field: str(mock[field])
+                for field in (
+                    "mock_name",
+                    "institute_name",
+                    "test_date",
+                    "difficulty",
+                    *mark_fields,
+                    "notes"
+                )
+            }
+
+            values["confirm_format"] = "1"
+
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id
+            )
+
+        values = {
+            field: request.form.get(field, "")
+            for field in mock_fields
+        }
+
+        if not valid_csrf_token():
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error="Invalid form token. Reload the form and try again.",
+                status=403
+            )
+
+        confirmation_tokens = request.form.getlist(
+            "duplicate_token"
+        )
+
+        session_key = session["csrf_token"]
+
+        pending = pending_edit_confirmations.pop(
+            session_key,
+            None
+        )
+
+        if confirmation_tokens and (
+            len(confirmation_tokens) != 1
+            or pending is None
+            or pending["mock_id"] != mock_id
+            or not secrets.compare_digest(
+                confirmation_tokens[0].encode("utf-8"),
+                pending["token"].encode("utf-8")
+            )
+        ):
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error=(
+                    "Duplicate confirmation is invalid or outdated. "
+                    "Select Save Changes to review the result again."
+                ),
+                status=409
+            )
+
+        try:
+            institute_name, mock_data = validate_mock_form(values)
+
+        except ValueError as error:
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error=str(error),
+                status=400
+            )
+
+        duplicate_matches = []
+        fingerprint = None
+
+        try:
+
+            with closing(connect_db(db_path)) as conn:
+                with conn:
+
+                    conn.execute("BEGIN IMMEDIATE")
+
+                    current = get_mock(conn, mock_id)
+
+                    if current is None:
+                        raise LookupError(
+                            "Mock test does not exist."
+                        )
+
+                    mock_data["institute_id"] = get_or_create_institute(
+                        conn,
+                        institute_name
+                    )
+
+                    try:
+                        update_mock(
+                            conn,
+                            mock_id,
+                            mock_data,
+                            section_maxima=section_maxima,
+                            confirm_format=True
+                        )
+
+                    except DuplicateMockError as duplicate:
+
+                        duplicate_matches = prepare_mocks(
+                            [
+                                get_mock(conn, matching_id)
+                                for matching_id in duplicate.existing_ids
+                            ],
+                            pattern=pattern
+                        )
+
+                        fingerprint = duplicate_fingerprint(
+                            {
+                                "target": dict(current),
+                                "changes": mock_data
+                            },
+                            duplicate_matches
+                        )
+
+                        if not confirmation_tokens:
+                            raise
+
+                        if pending["fingerprint"] != fingerprint:
+                            raise StaleDuplicateConfirmation
+
+                        update_mock(
+                            conn,
+                            mock_id,
+                            mock_data,
+                            section_maxima=section_maxima,
+                            confirm_format=True,
+                            allow_duplicate=True
+                        )
+
+                    else:
+
+                        if confirmation_tokens:
+
+                            # Match disappeared: undo the update.
+                            raise StaleDuplicateConfirmation
+
+        except DuplicateMockError:
+
+            token = secrets.token_urlsafe(32)
+
+            pending_edit_confirmations[session_key] = {
+                "mock_id": mock_id,
+                "token": token,
+                "fingerprint": fingerprint
+            }
+
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error=(
+                    "A probable duplicate mock exists. "
+                    "No changes were saved."
+                ),
+                status=409,
+                duplicate_token=token,
+                duplicate_matches=duplicate_matches
+            )
+
+        except StaleDuplicateConfirmation:
+
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error=(
+                    "The submitted changes or matching records have changed. "
+                    "Select Save Changes to review the result again."
+                ),
+                status=409
+            )
+
+        except LookupError:
+
+            return render_template(
+                "placeholder.html",
+                page_title="Edit Mock",
+                placeholder_message="Mock result not found."
+            ), 404
+
+        except ValueError:
+
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error="The mock data is invalid. Review your entries.",
+                status=400
+            )
+
+        except sqlite3.Error:
+
+            app.logger.exception(
+                "Unable to save mock changes."
+            )
+
+            return render_mock_form(
+                values,
+                edit_mock_id=mock_id,
+                error="Unable to save mock changes. Please try again.",
+                status=503
+            )
+
+        return redirect(
+            url_for("mock_detail", mock_id=mock_id),
+            code=303
+        )
+    @app.post("/mocks/<int:mock_id>/delete")
+    def remove_mock(mock_id):
+
+        def delete_error(message, status):
+
+            return render_template(
+                "placeholder.html",
+                page_title="Delete Mock",
+                placeholder_message=message
+            ), status
+
+        if not 1 <= mock_id <= MAX_SQLITE_ID:
+            return delete_error(
+                "Mock result not found.",
+                404
+            )
+
+        if not valid_csrf_token():
+            return delete_error(
+                "Invalid form token. Reopen Mock Details and try again.",
+                403
+            )
+
+        if request.form.getlist("confirm_delete") != ["1"]:
+            return delete_error(
+                "Explicit deletion confirmation is required.",
+                400
+            )
+
+        versions = request.form.getlist("record_updated_at")
+
+        if (
+            request.form.getlist("record_mock_id") != [str(mock_id)]
+            or len(versions) != 1
+            or not versions[0]
+        ):
+            return delete_error(
+                "Invalid deletion request. Reopen Mock Details and try again.",
+                400
+            )
+
+        try:
+
+            with closing(connect_db(db_path)) as conn:
+                with conn:
+
+                    conn.execute("BEGIN IMMEDIATE")
+
+                    record = get_mock(conn, mock_id)
+
+                    if record is None:
+                        raise LookupError("Mock result not found.")
+
+                    if record["updated_at"] != versions[0]:
+                        return delete_error(
+                            "This mock has changed. Reopen Mock Details "
+                            "and review the result before deleting.",
+                            409
+                        )
+
+                    delete_mock(
+                        conn,
+                        mock_id,
+                        confirm_delete=True
+                    )
+
+        except LookupError:
+
+            return delete_error(
+                "Mock result not found.",
+                404
+            )
+
+        except ValueError:
+
+            return delete_error(
+                "Invalid deletion request. Reopen Mock Details and try again.",
+                400
+            )
+
+        except sqlite3.Error:
+
+            app.logger.exception("Unable to delete mock.")
+
+            return delete_error(
+                "Unable to delete mock. Please try again.",
+                503
+            )
+
+        return redirect(
+            url_for("mock_history"),
+            code=303
         )
 
     @app.get("/analytics")
@@ -116,12 +1324,291 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
             placeholder_message="Analytics display is not implemented yet."
         )
 
-    @app.get("/goals")
-    def goals_page():
+    def render_goals_page(
+        values=None,
+        error=None,
+        status=200,
+        saved=False,
+        profile="General"
+    ):
+        try:
+            with closing(connect_db(db_path)) as conn:
+                with conn:
+                    conn.execute("BEGIN")
+
+                    records = list_mocks(conn)
+
+                    versions = list_goal_versions(
+                        conn,
+                        pattern["id"],
+                        goal_scope=profile
+                    )
+
+                    goal = versions[0] if versions else None
+
+                    fallback_goal = None
+
+                    if profile != "General":
+
+                        records = [
+                            record for record in records
+                            if record["difficulty"] == profile
+                        ]
+
+                        if goal is None:
+                            fallback_goal = get_current_goals(
+                                conn,
+                                pattern["id"],
+                                goal_scope="General"
+                            )
+
+            defaults = get_analysis_defaults(knowledge)
+
+            summary = section_summary(
+                records,
+                goal,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            goal_total = goal_summary(
+                [],
+                goal,
+                pattern=pattern,
+                defaults=defaults
+            )["goal_total"]
+
+        except (sqlite3.Error, ValueError):
+            app.logger.exception("Unable to load goals.")
+
+            return render_template(
+                "placeholder.html",
+                page_title="Goals",
+                placeholder_message=(
+                    "Unable to load goals. Please try again."
+                )
+            ), 503
+
+        max_total = pattern["value"]["marks"]
+
+        goal_history = []
+
+        for version in versions:
+
+            total = sum(
+                version[f"{code.lower()}_target"]
+                for code in section_maxima
+            )
+
+            goal_history.append({
+                **dict(version),
+                "total": total,
+                "percent": 100 * total / max_total
+            })
+
+        sections = []
+
+        for code, metrics in summary["sections"].items():
+
+            target = metrics["target"]
+            recent_mean = metrics["recent_mean"]
+
+            sections.append({
+                "code": code.lower(),
+                "name": SECTION_NAMES[code],
+                "maximum": metrics["maximum_marks"],
+                "target": target,
+                "recent_mean": recent_mean,
+                "gap": (
+                    None
+                    if target is None or recent_mean is None
+                    else recent_mean - target
+                )
+            })
+
         return render_template(
-            "placeholder.html",
+            "goals.html",
             page_title="Goals",
-            placeholder_message="Goal management is not implemented yet."
+            goal_profile=profile,
+            goal_profiles=GOAL_SCOPES,
+            fallback_goal=fallback_goal,
+            fallback_total=(
+                sum(
+                    fallback_goal[f"{code.lower()}_target"]
+                    for code in section_maxima
+                )
+                if fallback_goal is not None else None
+            ),
+            summary=summary,
+            goal_history=goal_history,
+            sections=sections,
+            goal_total=goal_total,
+            goal_percent=(
+                None
+                if goal_total is None
+                else 100 * goal_total / max_total
+            ),
+            max_total=max_total,
+            exam_year=pattern["exam_year"],
+            window=defaults["window"],
+            form_values=values,
+            error=error,
+            saved=saved
+        ), status
+
+    @app.route("/goals", methods=["GET", "POST"])
+    def goals_page():
+
+        profiles = request.args.getlist("profile")
+
+        if not profiles:
+            profile = "General"
+
+        elif len(profiles) == 1 and profiles[0] in GOAL_SCOPES:
+            profile = profiles[0]
+
+        else:
+            return render_template(
+                "placeholder.html",
+                page_title="Goals",
+                placeholder_message="Invalid goal profile."
+            ), 400
+
+        if request.method == "GET":
+
+            saved = session.get("goals_saved") == profile
+
+            if saved:
+                session.pop("goals_saved", None)
+
+            return render_goals_page(
+                saved=saved,
+                profile=profile
+            )
+
+        scopes = request.form.getlist("goal_scope")
+
+        if (
+            request.form.getlist("profile")
+            or (scopes and scopes != [profile])
+            or (profile != "General" and not scopes)
+        ):
+
+            return render_goals_page(
+                error=(
+                    "Invalid goal profile submission. "
+                    "Reload the form and try again."
+                ),
+                status=400,
+                profile=profile
+            )
+
+        target_fields = {
+            f"{code.lower()}_target": maximum
+            for code, maximum in section_maxima.items()
+        }
+
+        values = {
+            field: request.form.get(field, "")
+            for field in target_fields
+        }
+
+        if not valid_csrf_token():
+
+            return render_goals_page(
+                values=values,
+                error=(
+                    "Invalid form token. "
+                    "Reload the form and try again."
+                ),
+                status=403,
+                profile=profile
+            )
+
+        targets = {}
+        errors = []
+
+        for field, maximum in target_fields.items():
+
+            label = field.replace("_", " ").upper()
+
+            if len(request.form.getlist(field)) != 1:
+
+                errors.append(
+                    f"Provide exactly one value for {label}."
+                )
+
+                continue
+
+            value = values[field]
+
+            try:
+
+                target = (
+                    int(value)
+                    if value.isascii() and value.isdecimal()
+                    else -1
+                )
+
+            except ValueError:
+
+                target = -1
+
+            if not 0 <= target <= maximum:
+
+                errors.append(
+                    f"{label} must be a whole number "
+                    f"from 0 to {maximum}."
+                )
+
+            else:
+
+                targets[field] = target
+
+        if errors:
+
+            return render_goals_page(
+                values=values,
+                error=" ".join(errors),
+                status=400,
+                profile=profile
+            )
+
+        try:
+
+            with closing(connect_db(db_path)) as conn:
+
+                with conn:
+
+                    save_goals(
+                        conn,
+                        {
+                            "pattern_id": pattern["id"],
+                            **targets
+                        },
+                        section_maxima=section_maxima,
+                        goal_scope=profile
+                    )
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception("Unable to save goals.")
+
+            return render_goals_page(
+                values=values,
+                error=(
+                    "Unable to save goals. Please try again."
+                ),
+                status=503,
+                profile=profile
+            )
+
+        session["goals_saved"] = profile
+
+        return redirect(
+            url_for("goals_page") if profile == "General"
+            else url_for("goals_page", profile=profile),
+            code=303
         )
 
     def render_settings(error=None, status=200):
@@ -137,15 +1624,7 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
         if request.method == "GET":
             return render_settings()
 
-        tokens = request.form.getlist("csrf_token")
-
-        if (
-            len(tokens) != 1
-            or not secrets.compare_digest(
-                tokens[0].encode("utf-8"),
-                csrf_token.encode("ascii")
-            )
-        ):
+        if not valid_csrf_token():
             return render_settings(
                 error="Invalid form token. Reload Settings and try again.",
                 status=403
@@ -166,7 +1645,10 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
         elif (
             len(destinations) != 1
-            or destinations[0] not in dict(NAVIGATION)
+            or (
+                destinations[0] not in dict(NAVIGATION)
+                and destinations[0] not in ("mock_detail", "edit_mock")
+            )
         ):
             return render_settings(
                 error="Invalid return destination.",
@@ -175,6 +1657,90 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
         else:
             destination = destinations[0]
+
+        return_query = {}
+
+        if destination in ("mock_detail", "edit_mock"):
+
+            ids = request.form.getlist("return_mock_id")
+
+            if (
+                len(ids) != 1
+                or not ids[0].isascii()
+                or not ids[0].isdecimal()
+                or len(ids[0]) > 19
+                or not 1 <= int(ids[0]) <= MAX_SQLITE_ID
+            ):
+                return render_settings(
+                    error="Invalid return query.",
+                    status=400
+                )
+
+            return_query["mock_id"] = int(ids[0])
+
+        allowed_return_fields = {
+            f"return_{name}": name
+            for name in HISTORY_QUERY_FIELDS
+        }
+
+        for field in request.form:
+
+            if field == "return_to" or not field.startswith("return_"):
+                continue
+
+            if field == "return_mock_id" and destination in ("mock_detail", "edit_mock"):
+                continue
+
+            if (
+                field == "return_compare"
+                and destination == "mock_history"
+            ):
+
+                try:
+
+                    return_query["compare"] = parse_comparison_ids(
+                        request.form.getlist(field)
+                    )
+
+                except ValueError:
+
+                    return render_settings(
+                        error="Invalid return query.",
+                        status=400
+                    )
+
+                continue
+
+            values = request.form.getlist(field)
+
+            if field == "return_goal_profile":
+
+                if (
+                    destination != "goals_page"
+                    or len(values) != 1
+                    or values[0] not in GOAL_SCOPES
+                ):
+
+                    return render_settings(
+                        error="Invalid return query.",
+                        status=400
+                    )
+
+                return_query["profile"] = values[0]
+
+                continue
+
+            if (
+                destination != "mock_history"
+                or field not in allowed_return_fields
+                or len(values) != 1
+            ):
+                return render_settings(
+                    error="Invalid return query.",
+                    status=400
+                )
+
+            return_query[allowed_return_fields[field]] = values[0]
 
         try:
             theme_manager.set_theme(selected[0])
@@ -196,7 +1762,7 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
             )
 
         return redirect(
-            url_for(destination),
+            url_for(destination, **return_query),
             code=303
         )
 

@@ -91,7 +91,7 @@ class TestDatabase(unittest.TestCase):
                 "PRAGMA user_version"
             ).fetchone()[0]
 
-        self.assertEqual(version, 1)
+        self.assertEqual(version, 2)
 
     def test_foreign_keys_enabled(self):
         self.initialize_database()
@@ -1562,7 +1562,1002 @@ class TestDatabase(unittest.TestCase):
                     len(list_institutes(second)),
                     2
                 )
+    def create_v1_fixture(self):
+        fixture = (
+            Path(__file__).parent
+            / "fixtures"
+            / "schema_v1.sql"
+        )
 
+        with closing(connect_db(self.db_path)) as conn:
+
+            conn.executescript(
+                fixture.read_text(encoding="utf-8-sig")
+            )
+
+            with conn:
+
+                institute_id = get_or_create_institute(
+                    conn, "Migration Institute"
+                )
+
+                create_mock(
+                    conn,
+                    {
+                        "mock_name": "Migration Mock",
+                        "institute_id": institute_id,
+                        "test_date": "2025-01-01",
+                        "difficulty": "Hard",
+                        "pattern_id": self.pattern_id,
+                        "lr_marks": 45,
+                        "ar_marks": 8,
+                        "qa_marks": 30,
+                        "varc_marks": 32,
+                        "notes": "Preserve this note."
+                    },
+                    section_maxima=self.section_maxima,
+                    confirm_format=True
+                )
+
+                conn.executemany("""
+                    INSERT INTO goals (
+                        id,
+                        pattern_id,
+                        lr_target,
+                        ar_target,
+                        qa_target,
+                        varc_target,
+                        effective_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, [
+                    (
+                        3, self.pattern_id,
+                        0, 0, 0, 0,
+                        "2025-01-01T00:00:00+00:00"
+                    ),
+                    (
+                        8, self.pattern_id,
+                        45, 8, 31, 32,
+                        "2025-01-02T00:00:00+00:00"
+                    )
+                ])
+
+    def read_migration_records(self, path):
+
+        with closing(connect_db(path)) as conn:
+
+            return {
+                table: [
+                    dict(row)
+                    for row in conn.execute(
+                        f"SELECT * FROM {table} ORDER BY id"
+                    )
+                ]
+                for table in (
+                    "institutes",
+                    "mock_tests",
+                    "goals"
+                )
+            }
+
+    def migration_backups(self):
+
+        return sorted(
+            (self.db_path.parent / "backups").glob(
+                "pre-migration_*.db"
+            )
+        )
+
+    def test_migration_fresh_schema_and_scope_constraint(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0],
+                2
+            )
+
+            index = conn.execute(
+                "PRAGMA index_info(idx_goals_current)"
+            ).fetchall()
+
+            self.assertEqual(
+                [row["name"] for row in index],
+                [
+                    "pattern_id",
+                    "goal_scope",
+                    "effective_at",
+                    "id"
+                ]
+            )
+
+            with conn:
+
+                goal_id = save_goals(
+                    conn,
+                    {
+                        "pattern_id": self.pattern_id,
+                        "lr_target": 45,
+                        "ar_target": 8,
+                        "qa_target": 31,
+                        "varc_target": 32
+                    },
+                    section_maxima=self.section_maxima
+                )
+
+            self.assertEqual(
+                conn.execute(
+                    "SELECT goal_scope FROM goals WHERE id = ?",
+                    (goal_id,)
+                ).fetchone()[0],
+                "General"
+            )
+
+            for invalid in (None, "", "Impossible"):
+
+                with self.subTest(scope=invalid):
+
+                    with self.assertRaises(
+                        sqlite3.IntegrityError
+                    ):
+
+                        with conn:
+
+                            conn.execute(
+                                """
+                                UPDATE goals
+                                SET goal_scope = ?
+                                WHERE id = ?
+                                """,
+                                (invalid, goal_id)
+                            )
+
+        self.assertEqual(self.migration_backups(), [])
+
+    def test_migration_preserves_v1_records_and_verified_backup(self):
+
+        self.create_v1_fixture()
+
+        before = self.read_migration_records(
+            self.db_path
+        )
+
+        self.initialize_database()
+
+        after = self.read_migration_records(
+            self.db_path
+        )
+
+        self.assertEqual(
+            after["institutes"],
+            before["institutes"]
+        )
+
+        self.assertEqual(
+            after["mock_tests"],
+            before["mock_tests"]
+        )
+
+        self.assertEqual(
+            after["goals"],
+            [
+                {**row, "goal_scope": "General"}
+                for row in before["goals"]
+            ]
+        )
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0],
+                2
+            )
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA integrity_check"
+                ).fetchone()[0],
+                "ok"
+            )
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA foreign_key_check"
+                ).fetchall(),
+                []
+            )
+
+        backups = self.migration_backups()
+
+        self.assertEqual(len(backups), 1)
+
+        self.assertEqual(
+            self.read_migration_records(backups[0]),
+            before
+        )
+
+        with closing(connect_db(backups[0])) as conn:
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0],
+                1
+            )
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA integrity_check"
+                ).fetchone()[0],
+                "ok"
+            )
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA foreign_key_check"
+                ).fetchall(),
+                []
+            )
+
+        self.initialize_database()
+
+        self.assertEqual(
+            self.migration_backups(),
+            backups
+        )
+
+        self.assertEqual(
+            self.read_migration_records(self.db_path),
+            after
+        )
+
+    def test_migration_rejects_modified_v1_schema(self):
+
+        self.create_v1_fixture()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                conn.execute(
+                    "DROP INDEX idx_goals_current"
+                )
+
+        before = self.db_path.read_bytes()
+
+        with self.assertRaises(RuntimeError):
+
+            self.initialize_database()
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+        self.assertEqual(
+            self.migration_backups(),
+            []
+        )
+
+    def test_migration_backup_failure_aborts(self):
+
+        self.create_v1_fixture()
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "database._create_migration_backup",
+            side_effect=OSError(
+                "Simulated backup failure"
+            ),
+            create=True
+        ):
+
+            with self.assertRaises(OSError):
+
+                self.initialize_database()
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+        self.assertEqual(
+            self.migration_backups(),
+            []
+        )
+
+    def test_migration_rolls_back_and_retains_backup(self):
+
+        from database import _validate_schema
+
+        self.create_v1_fixture()
+
+        before = self.read_migration_records(
+            self.db_path
+        )
+
+        def fail_after_upgrade(conn, schema, *args, **kwargs):
+
+            version = conn.execute(
+                "PRAGMA user_version"
+            ).fetchone()[0]
+
+            if version == 2:
+
+                raise RuntimeError(
+                    "Simulated migration validation failure"
+                )
+
+            return _validate_schema(
+                conn, schema, *args, **kwargs
+            )
+
+        with patch(
+            "database._validate_schema",
+            side_effect=fail_after_upgrade
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Simulated migration"
+            ):
+
+                self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0],
+                1
+            )
+
+            self.assertNotIn(
+                "goal_scope",
+                [
+                    row["name"]
+                    for row in conn.execute(
+                        "PRAGMA table_info(goals)"
+                    )
+                ]
+            )
+
+        self.assertEqual(
+            self.read_migration_records(self.db_path),
+            before
+        )
+
+        backups = self.migration_backups()
+
+        self.assertEqual(len(backups), 1)
+
+        self.assertEqual(
+            self.read_migration_records(backups[0]),
+            before
+        )
+
+    def test_migration_backup_includes_committed_wal_data(self):
+
+        self.create_v1_fixture()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA journal_mode = WAL"
+                ).fetchone()[0],
+                "wal"
+            )
+
+            with conn:
+
+                get_or_create_institute(
+                    conn, "WAL Institute"
+                )
+
+            before = self.read_migration_records(
+                self.db_path
+            )
+
+            self.initialize_database()
+
+            backups = self.migration_backups()
+
+            self.assertEqual(len(backups), 1)
+
+            self.assertEqual(
+                self.read_migration_records(backups[0]),
+                before
+            )
+
+            self.assertEqual(
+                conn.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0],
+                2
+            )
+
+    def test_migration_existing_goal_api_remains_general(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                goal_id = save_goals(
+                    conn,
+                    {
+                        "pattern_id": self.pattern_id,
+                        "lr_target": 45,
+                        "ar_target": 8,
+                        "qa_target": 31,
+                        "varc_target": 32
+                    },
+                    section_maxima=self.section_maxima
+                )
+
+                conn.execute("""
+                    INSERT INTO goals (
+                        pattern_id,
+                        lr_target,
+                        ar_target,
+                        qa_target,
+                        varc_target,
+                        effective_at,
+                        goal_scope
+                    )
+                    VALUES (
+                        ?, 40, 7, 26, 27, ?, 'Hard'
+                    )
+                """, (
+                    self.pattern_id,
+                    "2099-01-01T00:00:00+00:00"
+                ))
+
+            self.assertEqual(
+                get_current_goals(conn)["id"],
+                goal_id
+            )
+
+            self.assertEqual(
+                [
+                    row["id"]
+                    for row in list_goal_versions(conn)
+                ],
+                [goal_id]
+            )
+
+    def test_migration_invalid_backup_is_removed(self):
+
+        from database import _validate_schema
+
+        self.create_v1_fixture()
+
+        before = self.db_path.read_bytes()
+
+        def fail_backup_validation(conn, schema, *args, **kwargs):
+
+            main_path = Path(
+                conn.execute(
+                    "PRAGMA database_list"
+                ).fetchone()[2]
+            )
+
+            if main_path.name.startswith(
+                "pre-migration_"
+            ):
+
+                raise RuntimeError(
+                    "Simulated backup validation failure"
+                )
+
+            return _validate_schema(
+                conn, schema, *args, **kwargs
+            )
+
+        with patch(
+            "database._validate_schema",
+            side_effect=fail_backup_validation
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "Simulated backup validation"
+            ):
+
+                self.initialize_database()
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+        self.assertEqual(
+            self.migration_backups(),
+            []
+        )
+
+    def test_migration_data_layout_uses_sibling_backup_directory(self):
+
+        root = self.db_path.parent
+
+        self.db_path = (
+            root / "data" / "cet_tracker.db"
+        )
+
+        self.db_path.parent.mkdir()
+
+        self.create_v1_fixture()
+
+        self.initialize_database()
+
+        self.assertEqual(
+            len(list(
+                (root / "backups").glob(
+                    "pre-migration_*.db"
+                )
+            )),
+            1
+        )
+
+        self.assertFalse(
+            (root / "data" / "backups").exists()
+        )
+
+    def save_profile(self, conn, scope, **changes):
+
+        return save_goals(
+            conn,
+            self.goal_data(**changes),
+            section_maxima=self.section_maxima,
+            goal_scope=scope
+        )
+
+    def test_goal_profile_save_and_reopen(self):
+
+        self.initialize_database()
+
+        targets = {
+            "General": 45,
+            "Easy": 55,
+            "Medium": 50,
+            "Hard": 40
+        }
+
+        with closing(connect_db(self.db_path)) as conn:
+            with conn:
+
+                ids = {
+                    scope: self.save_profile(
+                        conn, scope, lr_target=target
+                    )
+                    for scope, target in targets.items()
+                }
+
+                general_id = self.save_goal_version(
+                    conn,
+                    self.goal_data(lr_target=46)
+                )
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            for scope, target in targets.items():
+
+                with self.subTest(scope=scope):
+
+                    row = get_current_goals(
+                        conn,
+                        self.pattern_id,
+                        goal_scope=scope
+                    )
+
+                    self.assertEqual(
+                        row["goal_scope"], scope
+                    )
+
+                    self.assertEqual(
+                        row["id"],
+                        general_id
+                        if scope == "General"
+                        else ids[scope]
+                    )
+
+                    expected = self.goal_data(
+                        lr_target=46
+                        if scope == "General"
+                        else target
+                    )
+
+                    for field, value in expected.items():
+
+                        self.assertEqual(
+                            row[field], value
+                        )
+
+            self.assertEqual(
+                get_current_goals(conn)["id"],
+                general_id
+            )
+
+            self.assertEqual(
+                [
+                    row["id"]
+                    for row in list_goal_versions(conn)
+                ],
+                [general_id, ids["General"]]
+            )
+
+    def test_goal_profile_independent_immutable_histories(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                easy_id = self.save_profile(
+                    conn, "Easy", lr_target=55
+                )
+
+                self.save_profile(
+                    conn, "Hard", lr_target=40
+                )
+
+            old_easy = dict(
+                get_current_goals(conn, goal_scope="Easy")
+            )
+
+            old_hard = dict(
+                get_current_goals(conn, goal_scope="Hard")
+            )
+
+            with conn:
+
+                second = self.save_profile(
+                    conn, "Easy", lr_target=56
+                )
+
+                third = self.save_profile(
+                    conn, "Easy", lr_target=56
+                )
+
+            easy = list_goal_versions(
+                conn, goal_scope="Easy"
+            )
+
+            hard = list_goal_versions(
+                conn, goal_scope="Hard"
+            )
+
+            self.assertEqual(
+                [row["id"] for row in easy],
+                [third, second, easy_id]
+            )
+
+            self.assertEqual(
+                dict(easy[-1]), old_easy
+            )
+
+            self.assertEqual(
+                [dict(row) for row in hard],
+                [old_hard]
+            )
+
+            self.assertEqual(
+                list_goal_versions(conn),
+                []
+            )
+
+    def test_goal_profile_missing_and_zero_do_not_fallback(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                self.save_goal_version(
+                    conn, self.goal_data()
+                )
+
+            self.assertIsNone(
+                get_current_goals(
+                    conn, goal_scope="Easy"
+                )
+            )
+
+            self.assertEqual(
+                list_goal_versions(
+                    conn, goal_scope="Easy"
+                ),
+                []
+            )
+
+            zero = {
+                f"{s.lower()}_target": 0
+                for s in self.section_maxima
+            }
+
+            with conn:
+
+                goal_id = self.save_profile(
+                    conn, "Easy", **zero
+                )
+
+            row = get_current_goals(
+                conn, goal_scope="Easy"
+            )
+
+            self.assertEqual(
+                row["id"], goal_id
+            )
+
+            self.assertEqual(
+                {field: row[field] for field in zero},
+                zero
+            )
+
+            self.assertIsNone(
+                get_current_goals(
+                    conn, goal_scope="Hard"
+                )
+            )
+
+    def test_goal_profile_rejects_invalid_scopes(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                self.save_goal_version(
+                    conn, self.goal_data()
+                )
+
+            before = self.read_migration_records(
+                self.db_path
+            )
+
+            for scope in (
+                None, "", "easy", " Easy ", "Extreme",
+                True, 1, [], "' OR 1=1 --"
+            ):
+
+                with self.subTest(scope=scope):
+
+                    with self.assertRaises(ValueError):
+
+                        with conn:
+
+                            self.save_profile(conn, scope)
+
+                    with self.assertRaises(ValueError):
+
+                        get_current_goals(
+                            conn, goal_scope=scope
+                        )
+
+                    with self.assertRaises(ValueError):
+
+                        list_goal_versions(
+                            conn, goal_scope=scope
+                        )
+
+            self.assertEqual(
+                self.read_migration_records(self.db_path),
+                before
+            )
+
+    def test_goal_profile_target_validation(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                goal_id = self.save_profile(
+                    conn, "Easy",
+                    lr_target=60,
+                    ar_target=10,
+                    qa_target=40,
+                    varc_target=40
+                )
+
+            incomplete = self.goal_data()
+
+            del incomplete["qa_target"]
+
+            for data in (
+                self.goal_data(lr_target=61),
+                self.goal_data(ar_target=-1),
+                self.goal_data(qa_target=1.5),
+                self.goal_data(varc_target=True),
+                self.goal_data(pattern_id="pattern2026"),
+                incomplete
+            ):
+
+                with self.subTest(data=data):
+
+                    with self.assertRaises(ValueError):
+
+                        with conn:
+
+                            save_goals(
+                                conn,
+                                data,
+                                section_maxima=self.section_maxima,
+                                goal_scope="Easy"
+                            )
+
+            row = get_current_goals(
+                conn, goal_scope="Easy"
+            )
+
+            self.assertEqual(
+                row["id"], goal_id
+            )
+
+            self.assertEqual(
+                sum(
+                    row[f"{s.lower()}_target"]
+                    for s in self.section_maxima
+                ),
+                150
+            )
+
+            self.assertEqual(
+                len(
+                    list_goal_versions(
+                        conn, goal_scope="Easy"
+                    )
+                ),
+                1
+            )
+
+    def test_goal_profile_orders_by_timestamp_then_id(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                ids = [
+                    self.save_profile(conn, "Medium")
+                    for _ in range(3)
+                ]
+
+                conn.executemany("""
+                    UPDATE goals
+                    SET effective_at = ?
+                    WHERE id = ?
+                """, [
+                    (
+                        "2025-01-02T00:00:00+00:00",
+                        ids[0]
+                    ),
+                    (
+                        "2025-01-01T00:00:00+00:00",
+                        ids[1]
+                    ),
+                    (
+                        "2025-01-02T00:00:00+00:00",
+                        ids[2]
+                    )
+                ])
+
+                self.save_profile(conn, "Hard")
+
+            self.assertEqual(
+                [
+                    row["id"]
+                    for row in list_goal_versions(
+                        conn, goal_scope="Medium"
+                    )
+                ],
+                [ids[2], ids[0], ids[1]]
+            )
+
+            self.assertEqual(
+                get_current_goals(
+                    conn, goal_scope="Medium"
+                )["id"],
+                ids[2]
+            )
+
+    def test_goal_profile_rollback_preserves_other_profiles(self):
+
+        self.initialize_database()
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                hard_id = self.save_profile(
+                    conn, "Hard"
+                )
+
+            with self.assertRaises(RuntimeError):
+
+                with conn:
+
+                    self.save_profile(conn, "Easy")
+
+                    raise RuntimeError("Simulated failure")
+
+            self.assertIsNone(
+                get_current_goals(
+                    conn, goal_scope="Easy"
+                )
+            )
+
+            self.assertEqual(
+                get_current_goals(
+                    conn, goal_scope="Hard"
+                )["id"],
+                hard_id
+            )
+
+    def test_goal_profile_migrated_general_history_is_preserved(self):
+
+        self.create_v1_fixture()
+
+        self.initialize_database()
+
+        before = self.read_migration_records(
+            self.db_path
+        )
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            with conn:
+
+                hard_id = self.save_profile(
+                    conn, "Hard", lr_target=40
+                )
+
+            self.assertEqual(
+                [
+                    dict(row)
+                    for row in list_goal_versions(conn)
+                ],
+                before["goals"][::-1]
+            )
+
+            self.assertEqual(
+                get_current_goals(
+                    conn, goal_scope="Hard"
+                )["id"],
+                hard_id
+            )
+
+        after = self.read_migration_records(
+            self.db_path
+        )
+
+        self.assertEqual(
+            after["institutes"],
+            before["institutes"]
+        )
+
+        self.assertEqual(
+            after["mock_tests"],
+            before["mock_tests"]
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% macro gap_value(gap) -%}
+    {%- if gap is none -%}
+        —
+    {%- elif gap > 0 -%}
+        <span class="gap-positive">+{{ gap }}</span>
+    {%- elif gap < 0 -%}
+        <span class="gap-negative">{{ gap }}</span>
+    {%- else -%}
+        0
+    {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+
+<div class="detail-layout">
+
+    <section class="panel" aria-labelledby="detail-name">
+
+        <div class="history-toolbar">
+
+            <h2 id="detail-name">{{ mock.mock_name }}</h2>
+
+            <div class="form-actions">
+
+                <a id="detail-edit"
+                   class="button-primary history-add"
+                   href="{{ url_for('edit_mock', mock_id=mock.id) }}">
+                    Edit Mock
+                </a>
+
+                <button id="detail-delete"
+                        class="button-primary button-danger"
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-controls="delete-dialog"
+                        hidden>Delete Mock</button>
+
+                <a id="detail-back"
+                   class="button-secondary"
+                   href="{{ url_for('mock_history') }}">
+                    Back to History
+                </a>
+
+            </div>
+
+        </div>
+
+        <dl class="detail-metadata">
+
+            <div>
+                <dt>Institute</dt>
+                <dd id="detail-institute">{{ mock.institute_name }}</dd>
+            </div>
+
+            <div>
+                <dt>Test date</dt>
+                <dd id="detail-date">{{ mock.test_date }}</dd>
+            </div>
+
+            <div>
+                <dt>Difficulty</dt>
+                <dd id="detail-difficulty">{{ mock.difficulty }}</dd>
+            </div>
+
+            <div>
+                <dt>Exam pattern</dt>
+                <dd id="detail-pattern">{{ exam_year }}</dd>
+            </div>
+
+            <div>
+                <dt>Applicable goal profile</dt>
+                <dd id="detail-goal-scope">{% if goal_scope is none %}Not set{% elif goal_scope == "General" %}General fallback{% else %}{{ goal_scope }}{% endif %}</dd>
+            </div>
+
+        </dl>
+
+        <dl class="metric-grid">
+
+            <div class="stat-card">
+                <dt>Total score</dt>
+                <dd id="detail-total">{{ mock.total }}/{{ max_total }}</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Percentage of maximum</dt>
+                <dd id="detail-percent">{{ "%.2f"|format(mock.score_percent) }}%</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Applicable target</dt>
+                <dd id="detail-target">{% if goal_total is none %}Not set{% else %}{{ goal_total }}/{{ max_total }}{% endif %}</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Goal gap</dt>
+                <dd id="detail-gap">{{ gap_value(goal_gap) }}</dd>
+            </div>
+
+            <div class="stat-card">
+                <dt>Goal attainment</dt>
+                <dd id="detail-attainment">{{ "—" if goal_attainment is none else "%.2f%%"|format(goal_attainment) }}</dd>
+            </div>
+
+        </dl>
+
+    </section>
+
+
+    <section class="panel" aria-labelledby="section-results">
+
+        <h2 id="section-results">Section-wise performance</h2>
+
+        <div class="table-scroll"
+             role="region"
+             tabindex="0"
+             aria-label="Section marks and current targets">
+
+            <table class="history-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Section</th>
+
+                        <th scope="col">Raw score</th>
+
+                        <th scope="col" class="numeric-cell">
+                            Target
+                        </th>
+
+                        <th scope="col" class="numeric-cell">
+                            Gap
+                        </th>
+
+                        <th scope="col" class="numeric-cell">
+                            Attainment
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for section in sections %}
+
+                        <tr>
+
+                            <td>{{ section.name }}</td>
+
+                            <td>
+                                <strong id="detail-{{ section.code }}-score">{{ section.marks }}/{{ section.maximum }}</strong>
+
+                                <progress id="detail-{{ section.code }}-progress"
+                                          class="score-progress detail-progress"
+                                          value="{{ section.marks }}"
+                                          max="{{ section.maximum }}"
+                                          aria-label="{{ section.name }} raw score">
+                                </progress>
+                            </td>
+
+                            <td id="detail-{{ section.code }}-target"
+                                class="numeric-cell">{% if section.target is none %}—{% else %}{{ section.target }}{% endif %}</td>
+
+                            <td id="detail-{{ section.code }}-gap"
+                                class="numeric-cell">{{ gap_value(section.gap) }}</td>
+
+                            <td id="detail-{{ section.code }}-attainment"
+                                class="numeric-cell">{{ "—" if section.attainment is none else "%.2f%%"|format(section.attainment) }}</td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <p class="muted detail-gap-note">
+            Gap = raw marks − applicable target.
+            Attainment = raw marks as a percentage of a positive target.
+            A dash means unavailable.
+        </p>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Notes</h2>
+
+        <p id="detail-notes" class="detail-notes">{{ mock.notes or "No notes available." }}</p>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Record information</h2>
+
+        <dl class="detail-metadata">
+
+            <div>
+                <dt>Record ID</dt>
+                <dd>{{ mock.id }}</dd>
+            </div>
+
+            <div>
+                <dt>Created (UTC)</dt>
+                <dd id="detail-created">{{ mock.created_at }}</dd>
+            </div>
+
+            <div>
+                <dt>Updated (UTC)</dt>
+                <dd id="detail-updated">{{ mock.updated_at }}</dd>
+            </div>
+
+        </dl>
+
+    </section>
+
+</div>
+
+<dialog id="delete-dialog"
+        class="delete-dialog"
+        aria-labelledby="delete-title"
+        aria-describedby="delete-warning">
+
+    <h2 id="delete-title">Delete this mock?</h2>
+
+    <p id="delete-warning" class="delete-warning">
+        This permanently removes the selected result.
+        Other mock results and saved goals will not be deleted.
+    </p>
+
+    <dl class="detail-metadata">
+
+        <div>
+            <dt>Mock name</dt>
+            <dd>{{ mock.mock_name }}</dd>
+        </div>
+
+        <div>
+            <dt>Institute</dt>
+            <dd>{{ mock.institute_name }}</dd>
+        </div>
+
+        <div>
+            <dt>Test date</dt>
+            <dd>{{ mock.test_date }}</dd>
+        </div>
+
+        <div>
+            <dt>Difficulty</dt>
+            <dd>{{ mock.difficulty }}</dd>
+        </div>
+
+        <div>
+            <dt>Total score</dt>
+            <dd>{{ mock.total }}/{{ max_total }}</dd>
+        </div>
+
+    </dl>
+
+    <form id="delete-form"
+          method="post"
+          action="{{ url_for('remove_mock', mock_id=mock.id) }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token }}">
+
+        <input type="hidden"
+               name="record_mock_id"
+               value="{{ mock.id }}">
+
+        <input type="hidden"
+               name="record_updated_at"
+               value="{{ mock.updated_at }}">
+
+        <div class="form-actions">
+
+            <button id="delete-cancel"
+                    class="button-secondary"
+                    type="button"
+                    autofocus>Cancel</button>
+
+            <button class="button-primary button-danger"
+                    type="submit"
+                    name="confirm_delete"
+                    value="1">Delete permanently</button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<script src="{{ url_for('static', filename='js/mock_detail.js') }}"
+        defer></script>
+
+{% endblock %}

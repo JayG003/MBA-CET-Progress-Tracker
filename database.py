@@ -1,10 +1,24 @@
 import sqlite3
+import tempfile
 from contextlib import closing
 from pathlib import Path
 from datetime import date, datetime, timezone
 from collections.abc import Mapping
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+GOAL_SCOPES = (
+    "General",
+    "Easy",
+    "Medium",
+    "Hard"
+)
+
+GOAL_SCOPE_COLUMN = (
+    "goal_scope TEXT NOT NULL DEFAULT 'General' "
+    "CHECK(goal_scope IN ('General', 'Easy', 'Medium', 'Hard'))"
+)
+
 MAX_INSTITUTE_NAME_LENGTH = 120
 MAX_MOCK_NAME_LENGTH = 160
 MAX_NOTES_LENGTH = 2000
@@ -59,7 +73,7 @@ def _validate_pattern(pattern_id, section_maxima):
         raise ValueError("Invalid 2027 section maxima.")
 
 
-def _build_schema(pattern_id, section_maxima):
+def _build_schema(pattern_id,section_maxima,*,version=SCHEMA_VERSION):
     _validate_pattern(pattern_id, section_maxima)
     if pattern_id != "pattern2027":
         raise ValueError("Only pattern2027 is supported.")
@@ -90,7 +104,7 @@ def _build_schema(pattern_id, section_maxima):
 
         return ",\n".join(columns)
 
-    return {
+    schema = {
         "institutes": """
             CREATE TABLE institutes (
                 id INTEGER PRIMARY KEY,
@@ -161,6 +175,28 @@ def _build_schema(pattern_id, section_maxima):
         """
     }
 
+    if version == 2:
+
+        # Match the SQL stored by SQLite's ALTER TABLE ADD COLUMN.
+        schema["goals"] = (
+            schema["goals"].rstrip()[:-1]
+            + ", "
+            + GOAL_SCOPE_COLUMN
+            + ")"
+        )
+
+        schema["idx_goals_current"] = """
+            CREATE INDEX idx_goals_current
+            ON goals(pattern_id, goal_scope, effective_at, id)
+        """
+
+    elif version != 1:
+
+        raise ValueError(
+            "Unsupported schema definition."
+        )
+
+    return schema
 
 def _validate_schema(conn, schema):
     expected = {
@@ -179,7 +215,7 @@ def _validate_schema(conn, schema):
 
     if actual != expected:
         raise RuntimeError(
-            "Database schema does not match version 1."
+            "Database schema does not match the expected definition."
         )
 
     if conn.execute(
@@ -192,6 +228,66 @@ def _validate_schema(conn, schema):
     ).fetchone() is not None:
         raise RuntimeError("Database foreign key check failed.")
 
+def _create_migration_backup(db_path, schema_v1):
+
+    # Development and installed layouts place backups beside data/.
+    root = db_path.parent
+
+    if root.name == "data":
+        root = root.parent
+
+    backup_dir = root / "backups"
+
+    backup_dir.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    stamp = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%d_%H%M%S"
+    )
+
+    with tempfile.NamedTemporaryFile(
+        prefix=f"pre-migration_{stamp}_",
+        suffix=".db",
+        dir=backup_dir,
+        delete=False
+    ) as temporary:
+
+        backup_path = Path(temporary.name)
+
+    try:
+
+        # Use a separate read connection while init_db holds
+        # a write reservation on the original database.
+        with closing(connect_db(db_path)) as source:
+
+            with closing(connect_db(backup_path)) as destination:
+
+                source.backup(destination)
+
+                version = destination.execute(
+                    "PRAGMA user_version"
+                ).fetchone()[0]
+
+                if version != 1:
+
+                    raise RuntimeError(
+                        "Unexpected migration backup version."
+                    )
+
+                _validate_schema(
+                    destination,
+                    schema_v1
+                )
+
+    except Exception:
+
+        backup_path.unlink(missing_ok=True)
+
+        raise
+
+    return backup_path
 
 def init_db(db_path, *, pattern_id, section_maxima):
     schema = _build_schema(
@@ -233,6 +329,41 @@ def init_db(db_path, *, pattern_id, section_maxima):
 
                 for sql in schema.values():
                     conn.execute(sql.strip())
+
+                conn.execute(
+                    f"PRAGMA user_version = {SCHEMA_VERSION}"
+                )
+
+            elif version == 1:
+
+                schema_v1 = _build_schema(
+                    pattern_id,
+                    section_maxima,
+                    version=1
+                )
+
+                _validate_schema(
+                    conn,
+                    schema_v1
+                )
+
+                _create_migration_backup(
+                    db_path,
+                    schema_v1
+                )
+
+                conn.execute(
+                    f"ALTER TABLE goals ADD COLUMN "
+                    f"{GOAL_SCOPE_COLUMN}"
+                )
+
+                conn.execute(
+                    "DROP INDEX idx_goals_current"
+                )
+
+                conn.execute(
+                    schema["idx_goals_current"].strip()
+                )
 
                 conn.execute(
                     f"PRAGMA user_version = {SCHEMA_VERSION}"
@@ -603,9 +734,28 @@ def delete_mock(conn, mock_id, *, confirm_delete=False):
 
     return mock_id
 
-def save_goals(conn, data, *, section_maxima):
+def _validate_goal_scope(goal_scope):
+
+    if (
+        not isinstance(goal_scope, str)
+        or goal_scope not in GOAL_SCOPES
+    ):
+        raise ValueError("Invalid goal scope.")
+
+
+def save_goals(
+    conn,
+    data,
+    *,
+    section_maxima,
+    goal_scope="General"
+):
     if not isinstance(data, Mapping):
-        raise ValueError("Goal data must contain named fields.")
+        raise ValueError(
+            "Goal data must contain named fields."
+        )
+
+    _validate_goal_scope(goal_scope)
 
     pattern_id = data.get("pattern_id")
 
@@ -622,6 +772,7 @@ def save_goals(conn, data, *, section_maxima):
 
     values = {
         "pattern_id": pattern_id,
+        "goal_scope": goal_scope,
         **targets,
         "effective_at": datetime.now(timezone.utc).isoformat()
     }
@@ -633,7 +784,8 @@ def save_goals(conn, data, *, section_maxima):
             ar_target,
             qa_target,
             varc_target,
-            effective_at
+            effective_at,
+            goal_scope
         )
         VALUES (
             :pattern_id,
@@ -641,31 +793,67 @@ def save_goals(conn, data, *, section_maxima):
             :ar_target,
             :qa_target,
             :varc_target,
-            :effective_at
+            :effective_at,
+            :goal_scope
         )
     """, values)
 
     return cursor.lastrowid
 
-def _goal_history_query(conn, pattern_id):
+
+def _goal_history_query(
+    conn,
+    pattern_id,
+    goal_scope
+):
     if pattern_id != "pattern2027":
-        raise ValueError("Only pattern2027 is supported.")
+        raise ValueError(
+            "Only pattern2027 is supported."
+        )
+
+    _validate_goal_scope(goal_scope)
 
     return conn.execute("""
-        SELECT id, pattern_id,
-               lr_target, ar_target, qa_target, varc_target,
-               effective_at
+        SELECT
+            id,
+            pattern_id,
+            lr_target,
+            ar_target,
+            qa_target,
+            varc_target,
+            effective_at,
+            goal_scope
         FROM goals
         WHERE pattern_id = ?
+        AND goal_scope = ?
         ORDER BY effective_at DESC, id DESC
-    """, (pattern_id,))
+    """, (
+        pattern_id,
+        goal_scope
+    ))
 
-def get_current_goals(conn, pattern_id="pattern2027"):
+
+def get_current_goals(
+    conn,
+    pattern_id="pattern2027",
+    *,
+    goal_scope="General"
+):
     return _goal_history_query(
-        conn, pattern_id
+        conn,
+        pattern_id,
+        goal_scope
     ).fetchone()
 
-def list_goal_versions(conn, pattern_id="pattern2027"):
+
+def list_goal_versions(
+    conn,
+    pattern_id="pattern2027",
+    *,
+    goal_scope="General"
+):
     return _goal_history_query(
-        conn, pattern_id
+        conn,
+        pattern_id,
+        goal_scope
     ).fetchall()
