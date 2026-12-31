@@ -13657,5 +13657,1243 @@ class TestRoutes(unittest.TestCase):
             self.db_path.read_bytes(), before
         )
 
+    def analytics_selection(self, query=None, status=200):
+
+        response = self.client.get(
+            "/analytics", query_string=query or {}
+        )
+
+        self.assertEqual(response.status_code, status)
+
+        html = response.get_data(as_text=True)
+
+        ids = [
+            int(value)
+            for value in re.findall(
+                r'data-analytics-mock-id="([0-9]+)"',
+                html
+            )
+        ]
+
+        return html, ids
+
+    def seed_analytics_selection(self):
+
+        ids = []
+
+        samples = (
+            ("01", "Analytics A", "Hard", (0, 0, 0, 0)),
+            ("02", "Analytics B", "Easy", (40, 8, 30, 32)),
+            ("03", "Analytics A", "Hard", (42, 7, 26, 27)),
+            ("04", "Analytics A", "Medium", (45, 8, 30, 32)),
+            ("05", "Analytics A", "Hard", (43, 7, 26, 27)),
+            ("05", "Analytics A", "Hard", (44, 7, 26, 27)),
+            ("06", "Analytics B", "Hard", (45, 8, 30, 32)),
+            ("07", "Analytics A", "Hard", (46, 8, 30, 32))
+        )
+
+        for i, (
+            day, institute, difficulty, marks
+        ) in enumerate(samples, 1):
+
+            ids.append(self.seed_history_mock(
+                f"Analytics Mock {i}",
+                test_date=f"2026-12-{day}",
+                institute=institute,
+                difficulty=difficulty,
+                marks=marks
+            ))
+
+        with closing(connect_db(self.db_path)) as conn:
+
+            institute_a = next(
+                str(row["id"])
+                for row in list_institutes(conn)
+                if row["name"] == "Analytics A"
+            )
+
+        return ids, institute_a
+
+    def test_analytics_selection_empty(self):
+
+        html, ids = self.analytics_selection()
+
+        self.assertEqual(ids, [])
+
+        self.assertIn(
+            'id="analytics-total-count">0</dd>',
+            html
+        )
+        self.assertIn(
+            'id="analytics-selected-count">0</dd>',
+            html
+        )
+        self.assertIn(
+            'id="analytics-empty"',
+            html
+        )
+
+    def test_analytics_selection_all_chronological(self):
+
+        ids, _ = self.seed_analytics_selection()
+
+        before = self.db_path.read_bytes()
+
+        html, actual = self.analytics_selection({
+            "q": "nonexistent",
+            "sort": "highest"
+        })
+
+        self.assertEqual(actual, ids)
+
+        self.assertIn(
+            'id="analytics-total-count">8</dd>',
+            html
+        )
+        self.assertIn(
+            'id="analytics-selected-count">8</dd>',
+            html
+        )
+        self.assertIn(
+            "2026-12-01 to 2026-12-07",
+            html
+        )
+        for number, mock_id in enumerate(ids, 1):
+
+            self.assertRegex(
+                html,
+                rf'<td>\s*<a\s+class="history-view-link"\s+'
+                rf'href="/mocks/{mock_id}">\s*'
+                rf'Analytics Mock {number}\s+\(#{mock_id}\)\s*'
+                rf'</a>\s*</td>'
+            )
+        self.assertEqual(
+            self.db_path.read_bytes(), before
+        )
+
+    def test_analytics_selection_filter_before_recent_limit(self):
+
+        ids, institute = self.seed_analytics_selection()
+
+        html, actual = self.analytics_selection({
+            "institute": institute,
+            "difficulty": "Hard",
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-05",
+            "recent": "3"
+        })
+
+        self.assertEqual(
+            actual, [ids[2], ids[4], ids[5]]
+        )
+
+        self.assertIn(
+            'id="analytics-total-count">8</dd>',
+            html
+        )
+        self.assertIn(
+            'id="analytics-selected-count">3</dd>',
+            html
+        )
+        self.assertIn(
+            "2026-12-03 to 2026-12-05",
+            html
+        )
+
+    def test_analytics_selection_inclusive_dates_and_no_match(self):
+
+        ids, _ = self.seed_analytics_selection()
+
+        _, actual = self.analytics_selection({
+            "date_from": "2026-12-05",
+            "date_to": "2026-12-05"
+        })
+
+        self.assertEqual(
+            actual, [ids[4], ids[5]]
+        )
+
+        html, actual = self.analytics_selection({
+            "date_to": "2026-11-30"
+        })
+
+        self.assertEqual(actual, [])
+
+        self.assertIn(
+            'id="analytics-no-match"',
+            html
+        )
+
+    def test_analytics_selection_invalid_parameters(self):
+
+        self.seed_analytics_selection()
+
+        for query in (
+            {"tab": "wrong"},
+            {"institute": "999999"},
+            {"difficulty": "Extreme"},
+            {"recent": "4"},
+            {"date_from": "2026-02-30"},
+            {
+                "date_from": "2026-12-06",
+                "date_to": "2026-12-01"
+            },
+            {"difficulty": ["Easy", "Hard"]},
+            {"tab": ["overall", "sections"]}
+        ):
+
+            with self.subTest(query=query):
+
+                html, actual = self.analytics_selection(
+                    query, 400
+                )
+
+                self.assertEqual(actual, [])
+
+                self.assertIn(
+                    'id="analytics-filter-error"',
+                    html
+                )
+
+                self.assertNotIn(
+                    'id="analytics-no-match"',
+                    html
+                )
+
+    def test_analytics_selection_single_view_preserves_cohort(self):
+
+        ids, institute = self.seed_analytics_selection()
+
+        query = {
+            "institute": institute,
+            "difficulty": "Hard",
+            "recent": "3"
+        }
+
+        for params in (
+            query,
+            {**query, "tab": "overall"}
+        ):
+
+            html, actual = self.analytics_selection(params)
+
+            self.assertEqual(
+                actual,
+                [ids[4], ids[5], ids[7]]
+            )
+
+            self.assertIn(
+                'id="analytics-content" data-tab="overall"',
+                html
+            )
+
+            self.assertIn(
+                'id="analytics-overall-count">3</dd>',
+                html
+            )
+
+            self.assertIn(
+                'id="analytics-goal-attainment"',
+                html
+            )
+
+            self.assertIn(
+                'id="analytics-chart-data"',
+                html
+            )
+
+            self.assertNotIn(
+                'aria-label="Analytics views"',
+                html
+            )
+
+            for tab in (
+                "overall",
+                "sections",
+                "difficulty",
+                "institutes"
+            ):
+
+                self.assertNotIn(
+                    f'id="analytics-tab-{tab}"',
+                    html
+                )
+
+            self.assertNotIn(
+                "Detailed metrics for this view",
+                html
+            )
+
+        for tab in (
+            "sections",
+            "difficulty",
+            "institutes"
+        ):
+
+            html, actual = self.analytics_selection(
+                {**query, "tab": tab},
+                400
+            )
+
+            self.assertEqual(actual, [])
+
+            self.assertIn(
+                'id="analytics-filter-error"',
+                html
+            )
+
+            self.assertNotIn(
+                'aria-label="Analytics views"',
+                html
+            )
+
+            self.assertNotIn(
+                'id="analytics-chart-data"',
+                html
+            )
+
+    def test_analytics_selection_date_presets(self):
+
+        from datetime import date, timedelta
+        from html import unescape
+
+        _, institute = self.seed_analytics_selection()
+
+        html, _ = self.analytics_selection({
+            "tab": "overall",
+            "institute": institute,
+            "recent": "5"
+        })
+
+        today = date.today()
+
+        for days in (30, 90):
+
+            match = re.search(
+                rf'id="analytics-preset-{days}"\s+href="([^"]+)"',
+                html
+            )
+
+            self.assertIsNotNone(match)
+
+            query = parse_qs(
+                urlsplit(
+                    unescape(match.group(1))
+                ).query
+            )
+
+            self.assertEqual(query, {
+                "tab": ["overall"],
+                "institute": [institute],
+                "recent": ["5"],
+                "date_from": [
+                    (
+                        today - timedelta(days=days - 1)
+                    ).isoformat()
+                ],
+                "date_to": [today.isoformat()]
+            })
+
+    def test_analytics_selection_theme_preserves_query(self):
+
+        ids, institute = self.seed_analytics_selection()
+
+        query = {
+            "tab": "overall",
+            "institute": institute,
+            "difficulty": "Hard",
+            "recent": "3"
+        }
+
+        before = self.db_path.read_bytes()
+
+        page = self.parse_settings_ui(
+            "/analytics?" + urlencode({
+                **query,
+                "utm_source": "ignored"
+            })
+        )
+
+        self.assertEqual(
+            page.return_query,
+            {
+                f"return_{name}": [value]
+                for name, value in query.items()
+            }
+        )
+
+        response = self.client.post(
+            "/settings",
+            data={
+                "csrf_token": page.csrf_token,
+                "theme": "dark",
+                "return_to": "analytics_page",
+                **{
+                    name: values[0]
+                    for name, values
+                    in page.return_query.items()
+                }
+            }
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        location = urlsplit(
+            response.headers["Location"]
+        )
+
+        self.assertEqual(
+            location.path, "/analytics"
+        )
+
+        self.assertEqual(
+            parse_qs(location.query),
+            {
+                name: [value]
+                for name, value in query.items()
+            }
+        )
+
+        self.assertEqual(
+            self.analytics_selection(query)[1],
+            [ids[4], ids[5], ids[7]]
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(), before
+        )
+
+    def test_analytics_selection_reject_forged_theme_return(self):
+
+        for fields in (
+            {"return_tab": "../settings"},
+            {"return_tab": "sections"},
+            {"return_tab": "difficulty"},
+            {"return_tab": "institutes"},
+            {"return_q": "test"},
+            {"return_recent": ["3", "5"]},
+            {"return_url": "https://example.invalid"}
+        ):
+
+            with self.subTest(fields=fields):
+
+                response = self.post_theme({
+                    "theme": "dark",
+                    "return_to": "analytics_page",
+                    **fields
+                })
+
+                self.assertEqual(
+                    response.status_code, 400
+                )
+
+    def test_analytics_selection_database_failure(self):
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "app.list_mocks",
+            side_effect=sqlite3.Error("read failure")
+        ):
+
+            response = self.client.get("/analytics")
+
+        self.assertEqual(response.status_code, 503)
+
+        self.assertEqual(
+            self.db_path.read_bytes(), before
+        )
+
+    def assert_analytics_overall(self, html, expected):
+        for name, value in expected.items():
+            with self.subTest(metric=name):
+                self.assertIn(
+                    f'id="analytics-overall-{name}">{value}</',
+                    html
+                )
+
+    def test_analytics_overall_empty(self):
+        html, ids = self.analytics_selection()
+
+        self.assertEqual(ids, [])
+
+        self.assert_analytics_overall(html, {
+            "count": "0",
+            "latest": "—",
+            "latest-percent": "—",
+            "current": "—",
+            "average": "—",
+            "median": "—",
+            "best": "—",
+            "worst": "—",
+            "sd": "—",
+            "change": "—"
+        })
+
+        self.assertIn('id="analytics-empty"', html)
+
+    def test_analytics_overall_full_sample(self):
+        self.seed_dashboard_context(10)
+
+        before = self.db_path.read_bytes()
+
+        html, ids = self.analytics_selection()
+
+        self.assertEqual(len(ids), 10)
+
+        self.assert_analytics_overall(html, {
+            "count": "10",
+            "latest": "115/150",
+            "latest-percent": "76.67%",
+            "current": "92.00/150",
+            "average": "102.00/150",
+            "median": "112.50/150",
+            "best": "150/150",
+            "worst": "0/150",
+            "sd": "53.69",
+            "previous-mean": "112.00/150",
+            "recent-mean": "92.00/150",
+            "change": "-20.00"
+        })
+
+        self.assertRegex(
+            html,
+            r"2026-12-01\s+to\s+2026-12-05"
+        )
+
+        self.assertRegex(
+            html,
+            r"2026-12-06\s+to\s+2026-12-10"
+        )
+
+        self.assertNotIn(
+            'id="analytics-overall-provisional"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_analytics_overall_filtered_sample(self):
+        self.seed_dashboard_context(10)
+
+        html, ids = self.analytics_selection({
+            "difficulty": "Easy"
+        })
+
+        self.assertEqual(len(ids), 4)
+
+        self.assert_analytics_overall(html, {
+            "count": "4",
+            "current": "131.25/150",
+            "average": "131.25/150",
+            "median": "127.50/150",
+            "latest": "125/150",
+            "best": "150/150",
+            "worst": "120/150",
+            "sd": "—",
+            "change": "—"
+        })
+
+        self.assertIn(
+            'id="analytics-overall-provisional"',
+            html
+        )
+
+        html, limited = self.analytics_selection({
+            "difficulty": "Easy",
+            "recent": "3"
+        })
+
+        self.assertEqual(limited, ids[-3:])
+
+        self.assert_analytics_overall(html, {
+            "count": "3",
+            "current": "125.00/150",
+            "average": "125.00/150",
+            "median": "125.00/150",
+            "best": "130/150",
+            "worst": "120/150"
+        })
+
+    def test_analytics_overall_availability_gates(self):
+        self.seed_dashboard_context(10)
+
+        for count in (1, 2, 3, 4, 5, 9, 10):
+
+            with self.subTest(count=count):
+
+                html, _ = self.analytics_selection({
+                    "date_to": f"2026-12-{count:02d}"
+                })
+
+                self.assert_analytics_overall(html, {
+                    "count": str(count)
+                })
+
+                for metric, available in (
+                    ("median", count >= 3),
+                    ("sd", count >= 5),
+                    ("change", count >= 10)
+                ):
+                    self.assertEqual(
+                        f'id="analytics-overall-{metric}">—</'
+                        not in html,
+                        available
+                    )
+
+                self.assertEqual(
+                    'id="analytics-overall-provisional"' in html,
+                    count < 5
+                )
+
+    def test_analytics_overall_zero_only(self):
+        self.seed_dashboard_context(10)
+
+        html, ids = self.analytics_selection({
+            "date_from": "2026-12-06",
+            "date_to": "2026-12-06"
+        })
+
+        self.assertEqual(len(ids), 1)
+
+        self.assert_analytics_overall(html, {
+            "latest": "0/150",
+            "latest-percent": "0.00%",
+            "current": "0.00/150",
+            "average": "0.00/150",
+            "best": "0/150",
+            "worst": "0/150",
+            "median": "—",
+            "sd": "—",
+            "change": "—"
+        })
+
+    def test_analytics_overall_tied_extrema(self):
+        ids = []
+
+        for index, marks in enumerate((
+            (40, 8, 30, 32),
+            (0, 0, 0, 0),
+            (40, 8, 30, 32),
+            (0, 0, 0, 0)
+        ), 1):
+
+            ids.append(int(self.seed_history_mock(
+                f"Tie {index}",
+                test_date=f"2026-12-{index:02d}",
+                institute=f"Tie Institute {index}",
+                difficulty="Easy" if index % 2 else "Hard",
+                marks=marks
+            )))
+
+        html, _ = self.analytics_selection()
+
+        for kind, expected in (
+            ("best", ids[::2]),
+            ("worst", ids[1::2])
+        ):
+            self.assertEqual(
+                [
+                    int(value)
+                    for value in re.findall(
+                        rf'data-overall-extreme="{kind}" '
+                        rf'data-mock-id="([0-9]+)"',
+                        html
+                    )
+                ],
+                expected
+            )
+
+        for index, mock_id in enumerate(ids, 1):
+
+            match = re.search(
+                rf'data-overall-extreme="(?:best|worst)" '
+                rf'data-mock-id="{mock_id}">(.*?)</tr>',
+                html,
+                re.S
+            )
+
+            self.assertIsNotNone(match)
+
+            row = match.group(1)
+
+            for value in (
+                f"Tie {index}",
+                f"Tie Institute {index}",
+                f"2026-12-{index:02d}",
+                "Easy" if index % 2 else "Hard"
+            ):
+                self.assertIn(value, row)
+
+    def test_analytics_overall_identical_scores(self):
+        for index in range(10):
+
+            self.seed_history_mock(
+                f"Identical {index}",
+                test_date=f"2026-12-{index + 1:02d}"
+            )
+
+        html, ids = self.analytics_selection()
+
+        self.assert_analytics_overall(html, {
+            "sd": "0.00",
+            "change": "0.00"
+        })
+
+        self.assertEqual(
+            html.count('data-overall-extreme="best"'),
+            len(ids)
+        )
+
+        self.assertEqual(
+            html.count('data-overall-extreme="worst"'),
+            len(ids)
+        )
+
+    def test_analytics_overall_no_match(self):
+        self.seed_dashboard_context(10)
+
+        html, ids = self.analytics_selection({
+            "date_to": "2026-11-30"
+        })
+
+        self.assertEqual(ids, [])
+
+        self.assert_analytics_overall(html, {
+            "count": "0",
+            "current": "—",
+            "best": "—",
+            "change": "—"
+        })
+
+        self.assertIn('id="analytics-no-match"', html)
+
+    def test_analytics_overall_inactive_or_invalid(self):
+        self.seed_dashboard_context(1)
+
+        with patch(
+            "app.overall_summary",
+            side_effect=ValueError("unexpected")
+        ):
+
+            for tab in ("sections", "difficulty", "institutes"):
+
+                html, _ = self.analytics_selection({"tab": tab}, 400)
+
+                self.assertNotIn(
+                    'id="analytics-overall-count"',
+                    html
+                )
+
+            html, _ = self.analytics_selection({
+                "recent": "4"
+            }, 400)
+
+            self.assertNotIn(
+                'id="analytics-overall-count"',
+                html
+            )
+
+    def test_analytics_overall_calculation_failure(self):
+        self.seed_dashboard_context(1)
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "app.overall_summary",
+            side_effect=ValueError("failure")
+        ):
+            response = self.client.get("/analytics")
+
+        self.assertEqual(response.status_code, 503)
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def analytics_progress(self, query=None, *, chart=True):
+
+        html, ids = self.analytics_selection(query)
+
+        match = re.search(
+            r'<script id="analytics-chart-data" type="application/json">(.*?)</script>',
+            html,
+            re.S
+        )
+
+        if chart:
+            self.assertIsNotNone(match)
+
+            data = json.loads(match.group(1))
+
+            self.assertEqual(
+                [row["id"] for row in data["rows"]],
+                ids
+            )
+
+        else:
+            self.assertIsNone(match)
+
+            data = None
+
+        return data, html
+
+    def assert_analytics_goal(self, html, expected):
+
+        for name, value in expected.items():
+
+            with self.subTest(metric=name):
+
+                self.assertIn(
+                    f'id="analytics-goal-{name}">{value}</',
+                    html
+                )
+
+    def test_analytics_progress_empty(self):
+
+        self.seed_goal_profile("General", (45, 8, 31, 32))
+
+        _, html = self.analytics_progress(chart=False)
+
+        self.assert_analytics_goal(html, {
+            "general": "116/150",
+            "attainment": "—",
+            "target": "—",
+            "gap": "—",
+            "hits": "—",
+            "history-defined": "0",
+            "recent-missing": "0"
+        })
+
+        self.assertIn('id="analytics-chart-empty"', html)
+
+        self.assertNotIn('id="analytics-score-chart"', html)
+
+        self.assertNotIn(
+            '/static/vendor/chart.umd.min.js',
+            html
+        )
+
+    def test_analytics_progress_raw_trend_missing_goals(self):
+
+        self.seed_dashboard_context(10)
+
+        before = self.db_path.read_bytes()
+
+        data, html = self.analytics_progress()
+
+        rows = data["rows"]
+
+        self.assertEqual(data["maximum_marks"], 150)
+        self.assertEqual(data["window"], 5)
+        self.assertIsNone(data["general_target"])
+
+        self.assertEqual(
+            [r["total"] for r in rows],
+            [150, 80, 100, 120, 110, 0, 130, 90, 125, 115]
+        )
+
+        self.assertEqual(
+            [r["mean"] for r in rows],
+            [150, 115, 110, 112.5, 112, 82, 92, 90, 91, 92]
+        )
+
+        self.assertEqual(
+            [r["count"] for r in rows],
+            [1, 2, 3, 4] + [5] * 6
+        )
+
+        self.assertEqual(
+            [r["provisional"] for r in rows],
+            [True] * 4 + [False] * 6
+        )
+
+        self.assertTrue(
+            all(
+                r["target"] is None and r["scope"] is None
+                for r in rows
+            )
+        )
+
+        self.assert_analytics_goal(html, {
+            "general": "—",
+            "attainment": "—",
+            "target": "—",
+            "gap": "—",
+            "hits": "—",
+            "recent-missing": "5",
+            "history-missing": "10",
+            "history-positive": "0"
+        })
+
+        self.assertEqual(self.db_path.read_bytes(), before)
+
+    def test_analytics_progress_filtered_chart_and_goals(self):
+
+        self.seed_dashboard_context(10)
+
+        self.seed_goal_profile("Easy", (55, 10, 35, 35))
+
+        data, html = self.analytics_progress({
+            "difficulty": "Easy",
+            "recent": "3"
+        })
+
+        rows = data["rows"]
+
+        self.assertEqual(
+            [r["total"] for r in rows],
+            [120, 130, 125]
+        )
+
+        self.assertEqual(
+            [r["mean"] for r in rows],
+            [120, 125, 125]
+        )
+
+        self.assertEqual(
+            [r["count"] for r in rows],
+            [1, 2, 3]
+        )
+
+        self.assertTrue(
+            all(r["provisional"] for r in rows)
+        )
+
+        self.assertEqual(
+            [r["target"] for r in rows],
+            [135] * 3
+        )
+
+        self.assertEqual(
+            [r["scope"] for r in rows],
+            ["Easy"] * 3
+        )
+
+        self.assert_analytics_goal(html, {
+            "attainment": "92.59%",
+            "target": "135.00/150",
+            "observed": "125.00/150",
+            "gap": "-10.00",
+            "improvement": "10.00",
+            "hits": "0 of 3",
+            "hit-rate": "—",
+            "history-positive": "3"
+        })
+
+        self.assertEqual(
+            [
+                int(value)
+                for value in re.findall(
+                    r'data-chart-mock-id="([0-9]+)"',
+                    html
+                )
+            ],
+            [r["id"] for r in rows]
+        )
+
+        dashboard, _ = self.dashboard_chart_data()
+
+        self.assertEqual(len(dashboard["rows"]), 10)
+
+    def test_analytics_progress_combined_specific_and_fallback_goals(self):
+
+        self.seed_dashboard_context(10)
+
+        for scope, targets in (
+            ("General", (45, 8, 31, 32)),
+            ("Easy", (55, 10, 35, 35)),
+            ("Hard", (42, 7, 26, 27))
+        ):
+            self.seed_goal_profile(scope, targets)
+
+        before = self.db_path.read_bytes()
+
+        data, html = self.analytics_progress()
+
+        self.assertEqual(data["general_target"], 116)
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [135, 116, 102, 135, 116, 102, 135, 102, 135, 116]
+        )
+
+        self.assertEqual(
+            data["rows"][-1]["scope"],
+            "General fallback"
+        )
+
+        self.assert_analytics_goal(html, {
+            "general": "116/150",
+            "attainment": "77.97%",
+            "target": "118.00/150",
+            "observed": "92.00/150",
+            "gap": "-26.00",
+            "improvement": "26.00",
+            "hits": "1 of 10",
+            "hit-rate": "10.00%",
+            "section-hits": "1 of 10",
+            "section-hit-rate": "10.00%",
+            "recent-defined": "5",
+            "recent-positive": "5",
+            "recent-fallback": "1",
+            "history-fallback": "3"
+        })
+
+        self.assertEqual(self.db_path.read_bytes(), before)
+
+    def test_analytics_progress_mixed_coverage(self):
+
+        self.seed_dashboard_context(10)
+
+        self.seed_goal_profile("Easy", (55, 10, 35, 35))
+        self.seed_goal_profile("Hard", (0, 0, 0, 0))
+
+        data, html = self.analytics_progress()
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [135, None, 0, 135, None, 0, 135, 0, 135, None]
+        )
+
+        self.assert_analytics_goal(html, {
+            "target": "67.50/150",
+            "observed": "86.25/150",
+            "gap": "+18.75",
+            "attainment": "94.44%",
+            "improvement": "7.50",
+            "hits": "1 of 4",
+            "hit-rate": "—",
+            "recent-defined": "4",
+            "recent-positive": "2",
+            "recent-zero": "2",
+            "recent-missing": "1",
+            "history-missing": "3"
+        })
+
+        self.seed_goal_profile("General", (45, 8, 31, 32))
+
+        data, html = self.analytics_progress({
+            "difficulty": "Hard"
+        })
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [0, 0, 0]
+        )
+
+        self.assert_analytics_goal(html, {
+            "general": "116/150",
+            "target": "0.00/150",
+            "gap": "+63.33",
+            "attainment": "—",
+            "improvement": "—",
+            "hits": "—",
+            "hit-rate": "—",
+            "recent-fallback": "0"
+        })
+
+        self.assertNotIn('id="analytics-goal-bar"', html)
+
+    def test_analytics_progress_current_versions(self):
+
+        self.seed_dashboard_context(10)
+
+        self.seed_goal_profile("General", (45, 8, 31, 32))
+
+        before, _ = self.analytics_progress({
+            "difficulty": "Medium"
+        })
+
+        self.seed_goal_profile("Medium", (45, 8, 30, 32))
+
+        after, html = self.analytics_progress({
+            "difficulty": "Medium",
+            "goal_id": "999999"
+        })
+
+        self.assertEqual(
+            [r["target"] for r in before["rows"]],
+            [116] * 3
+        )
+
+        self.assertEqual(
+            [r["target"] for r in after["rows"]],
+            [115] * 3
+        )
+
+        for old, new in zip(before["rows"], after["rows"]):
+
+            self.assertEqual(
+                {
+                    k: v for k, v in old.items()
+                    if k not in ("target", "scope")
+                },
+                {
+                    k: v for k, v in new.items()
+                    if k not in ("target", "scope")
+                }
+            )
+
+        self.assert_analytics_goal(html, {
+            "recent-fallback": "0",
+            "hits": "1 of 3"
+        })
+
+    def test_analytics_progress_hit_rate_gate_and_above_100(self):
+
+        self.seed_goal_profile("General", (40, 7, 26, 27))
+
+        for index in range(5):
+
+            self.seed_history_mock(
+                f"Goal {index}",
+                test_date=f"2026-12-{index + 1:02d}"
+            )
+
+        _, html = self.analytics_progress({
+            "recent": "3"
+        })
+
+        self.assert_analytics_goal(html, {
+            "attainment": "115.00%",
+            "hits": "3 of 3",
+            "hit-rate": "—",
+            "section-hit-rate": "—"
+        })
+
+        self.assertRegex(
+            html,
+            r'<progress id="analytics-goal-bar"[^>]*value="100"[^>]*>'
+        )
+
+        _, html = self.analytics_progress()
+
+        self.assert_analytics_goal(html, {
+            "hits": "5 of 5",
+            "hit-rate": "100.00%",
+            "section-hits": "5 of 5",
+            "section-hit-rate": "100.00%"
+        })
+
+    def test_analytics_progress_safe_json_and_local_assets(self):
+
+        name = "</script><script>alert(1)</script>"
+
+        self.seed_history_mock(
+            name,
+            institute="Institute <A> & B",
+            notes="private note"
+        )
+
+        data, html = self.analytics_progress()
+
+        self.assertEqual(data["rows"][0]["name"], name)
+
+        self.assertEqual(
+            data["rows"][0]["institute"],
+            "Institute <A> & B"
+        )
+
+        self.assertNotIn(name, html)
+
+        self.assertNotIn(
+            "private note",
+            json.dumps(data)
+        )
+
+        scripts = [
+            "/static/vendor/chart.umd.min.js",
+            "/static/js/charts.js",
+            "/static/js/dashboard_chart.js"
+        ]
+
+        for src in scripts:
+
+            self.assertEqual(
+                html.count(f'src="{src}"'),
+                1
+            )
+
+        self.assertEqual(
+            [html.index(src) for src in scripts],
+            sorted(html.index(src) for src in scripts)
+        )
+
+        self.assertIn('id="analytics-chart-table"', html)
+        self.assertIn('id="analytics-score-chart"', html)
+
+    def test_analytics_progress_no_match_invalid_and_inactive(self):
+
+        self.seed_dashboard_context(10)
+
+        _, html = self.analytics_progress(
+            {"date_to": "2026-11-30"},
+            chart=False
+        )
+
+        self.assert_analytics_goal(html, {
+            "history-positive": "0",
+            "hits": "—"
+        })
+
+        for query, status in (
+            ({"recent": "4"}, 400),
+            ({"tab": "sections"}, 400),
+            ({"tab": "difficulty"}, 400),
+            ({"tab": "institutes"}, 400)
+        ):
+
+            html, _ = self.analytics_selection(
+                query,
+                status
+            )
+
+            self.assertNotIn(
+                'id="analytics-chart-data"',
+                html
+            )
+
+            self.assertNotIn(
+                'id="analytics-goal-attainment"',
+                html
+            )
+
+            self.assertNotIn(
+                "/static/vendor/chart.umd.min.js",
+                html
+            )
+
+    def test_analytics_progress_calculation_failure(self):
+
+        self.seed_dashboard_context(1)
+
+        before = self.db_path.read_bytes()
+
+        for symbol in (
+            "app.combined_goal_summary",
+            "app.moving_average"
+        ):
+
+            with self.subTest(symbol=symbol):
+
+                with patch(
+                    symbol,
+                    side_effect=ValueError("calculation failed")
+                ):
+
+                    response = self.client.get("/analytics")
+
+                self.assertEqual(response.status_code, 503)
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
 if __name__ == "__main__":
     unittest.main()

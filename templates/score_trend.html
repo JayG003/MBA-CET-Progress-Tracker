@@ -1,0 +1,155 @@
+{% set heading_id = "score-trend-heading" if chart_prefix == "dashboard" else "analytics-score-trend-heading" %}
+
+<section class="panel" aria-labelledby="{{ heading_id }}">
+
+    <h2 id="{{ heading_id }}">Score trend</h2>
+
+    {% if chart_data.rows %}
+
+        <p class="muted">
+
+            {{ "All mock results" if chart_prefix == "dashboard" else "Selected mock results" }}
+            in chronological order.
+
+            Goal lines use current targets,
+            not historical goal versions.
+
+        </p>
+
+        <p class="muted" id="{{ chart_prefix }}-chart-key">
+
+            Raw score markers:
+            Easy (circle), Medium (diamond), Hard (triangle).
+
+            Hollow moving-average markers indicate fewer than
+            {{ chart_data.window }} mocks.
+
+            Missing targets produce gaps;
+            zero targets appear at zero.
+
+        </p>
+
+        <div id="{{ chart_prefix }}-chart-container"
+             class="dashboard-chart"
+             hidden>
+
+            <canvas id="{{ chart_prefix }}-score-chart"
+                    role="img"
+                    aria-label="Raw scores, moving average and current goal targets by mock"
+                    aria-describedby="{{ chart_prefix }}-chart-key">
+
+                See the score trend data table below.
+
+            </canvas>
+
+        </div>
+
+        <p id="{{ chart_prefix }}-chart-status"
+           class="muted"
+           role="status">
+
+            Interactive chart unavailable.
+            Use the data table below.
+
+        </p>
+
+        <details class="dashboard-chart-details">
+
+            <summary>Score trend data</summary>
+
+            <div class="table-scroll"
+                 role="region"
+                 aria-label="Score trend data"
+                 tabindex="0">
+
+                <table id="{{ chart_prefix }}-chart-table"
+                       class="history-table">
+
+                    <thead>
+
+                        <tr>
+
+                            <th scope="col">Date</th>
+                            <th scope="col">Mock</th>
+                            <th scope="col">Institute</th>
+                            <th scope="col">Difficulty</th>
+                            <th scope="col">Raw score</th>
+                            <th scope="col">Moving average</th>
+                            <th scope="col">Sample</th>
+                            <th scope="col">Applicable target</th>
+                            <th scope="col">Goal scope</th>
+                            <th scope="col">General reference</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in chart_data.rows %}
+
+                            <tr data-chart-mock-id="{{ row.id }}">
+
+                                <td>{{ row.date }}</td>
+
+                                <td>
+
+                                    <a class="history-view-link"
+                                       href="{{ url_for('mock_detail', mock_id=row.id) }}">
+
+                                        {{ row.name }} (#{{ row.id }})
+
+                                    </a>
+
+                                </td>
+
+                                <td>{{ row.institute }}</td>
+
+                                <td>{{ row.difficulty }}</td>
+
+                                <td>{{ row.total }}/{{ chart_data.maximum_marks }}</td>
+
+                                <td>{{ "%.2f"|format(row.mean) }}/{{ chart_data.maximum_marks }}</td>
+
+                                <td>
+                                    {{ row.count }}
+                                    {% if row.provisional %}(provisional){% endif %}
+                                </td>
+
+                                <td>{% if row.target is none %}—{% else %}{{ row.target }}/{{ chart_data.maximum_marks }}{% endif %}</td>
+
+                                <td>{{ row.scope if row.scope is not none else "—" }}</td>
+
+                                <td>{% if chart_data.general_target is none %}—{% else %}{{ chart_data.general_target }}/{{ chart_data.maximum_marks }}{% endif %}</td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </details>
+
+        <script id="{{ chart_prefix }}-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+
+        <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+
+        <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+
+        <script src="{{ url_for('static', filename='js/dashboard_chart.js') }}" defer></script>
+
+    {% else %}
+
+        <p id="{{ chart_prefix }}-chart-empty">
+
+            {{ "Add a mock result to view the score trend." if chart_prefix == "dashboard" else "No selected mock results to chart." }}
+
+        </p>
+
+    {% endif %}
+
+</section>

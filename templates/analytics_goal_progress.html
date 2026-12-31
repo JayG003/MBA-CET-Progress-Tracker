@@ -1,0 +1,256 @@
+{% macro marks(value) -%}
+
+    {{ "—" if value is none else "%.2f/%d"|format(value, max_total) }}
+
+{%- endmacro %}
+
+
+{% macro percent(value) -%}
+
+    {{ "—" if value is none else "%.2f%%"|format(value) }}
+
+{%- endmacro %}
+
+
+{% macro hit_count(value) -%}
+
+    {% if value is none %}—{% else %}{{ value }} of {{ goal_progress.coverage.positive }}{% endif %}
+
+{%- endmacro %}
+
+
+<section class="panel"
+         aria-labelledby="analytics-goal-heading">
+
+    <h2 id="analytics-goal-heading">Goal progress</h2>
+
+    <p class="muted">
+
+        Each selected mock uses its current difficulty-specific target,
+        or General fallback if no specific target is saved.
+
+        Explicit zero targets override fallback.
+
+    </p>
+
+
+    <dl class="metric-grid">
+
+        <div class="stat-card">
+
+            <dt>General reference target</dt>
+
+            <dd id="analytics-goal-general">{% if chart_data.general_target is none %}—{% else %}{{ chart_data.general_target }}/{{ max_total }}{% endif %}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent goal attainment</dt>
+
+            <dd id="analytics-goal-attainment">{{ percent(goal_progress.attainment_percent) }}</dd>
+
+            {% if goal_progress.attainment_percent is not none %}
+
+                <dd>
+
+                    <progress id="analytics-goal-bar"
+                              class="score-progress detail-progress"
+                              value="{{ [goal_progress.attainment_percent, 100]|min }}"
+                              max="100"
+                              aria-label="Recent goal attainment, capped at 100 percent">
+
+                    </progress>
+
+                </dd>
+
+            {% endif %}
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent mean applicable target</dt>
+
+            <dd id="analytics-goal-target">{{ marks(goal_progress.recent_goal_mean) }}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent mean score (defined targets)</dt>
+
+            <dd id="analytics-goal-observed">{{ marks(goal_progress.recent_goal_raw_mean) }}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent signed goal gap (marks)</dt>
+
+            <dd id="analytics-goal-gap">{% if goal_progress.signed_gap is none %}—{% elif goal_progress.signed_gap > 0 %}{{ "%+.2f"|format(goal_progress.signed_gap) }}{% else %}{{ "%.2f"|format(goal_progress.signed_gap) }}{% endif %}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Overall improvement needed (marks)</dt>
+
+            <dd id="analytics-goal-improvement">{{ "—" if goal_progress.improvement_needed is none else "%.2f"|format(goal_progress.improvement_needed) }}</dd>
+
+        </div>
+
+    </dl>
+
+
+    {% if goal_progress.recent_count %}
+
+        <p class="muted">
+
+            Latest {{ goal_progress.recent_count }}
+            of {{ goal_progress.count }} selected mocks ·
+
+            {{ goal_progress.recent_date_range[0] }}
+            to {{ goal_progress.recent_date_range[1] }}.
+
+            {% if goal_progress.recent_provisional %}
+
+                Provisional: fewer than {{ chart_data.window }} mocks.
+
+            {% endif %}
+
+        </p>
+
+        {% if not goal_progress.recent_coverage.positive %}
+
+            <p class="muted">
+
+                No positive applicable targets in the recent sample.
+
+            </p>
+
+        {% endif %}
+
+    {% else %}
+
+        <p class="muted">
+            No selected mock results.
+        </p>
+
+    {% endif %}
+
+
+    <dl class="detail-metadata">
+
+        <div>
+
+            <dt>Overall goal hits (all selected)</dt>
+
+            <dd id="analytics-goal-hits">{{ hit_count(goal_progress.hit_count) }}</dd>
+
+        </div>
+
+        <div>
+
+            <dt>Overall goal hit rate</dt>
+
+            <dd id="analytics-goal-hit-rate">{{ percent(goal_progress.hit_rate) }}</dd>
+
+        </div>
+
+        <div>
+
+            <dt>All positive section targets met (all selected)</dt>
+
+            <dd id="analytics-goal-section-hits">{{ hit_count(goal_progress.all_positive_sections_hit_count) }}</dd>
+
+        </div>
+
+        <div>
+
+            <dt>All positive section targets hit rate</dt>
+
+            <dd id="analytics-goal-section-hit-rate">{{ percent(goal_progress.all_positive_sections_hit_rate) }}</dd>
+
+        </div>
+
+    </dl>
+
+
+    <p class="muted detail-gap-note">
+
+        Target and score means and signed gap use defined targets,
+        including zero.
+
+        Attainment, improvement and hit counts use positive targets only.
+
+        Hit rates require at least five eligible selected mocks.
+
+        Attainment measures progress against personal targets,
+        not normalized examination performance.
+
+    </p>
+
+
+    <h3>Goal coverage</h3>
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Selected goal coverage"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+
+                <tr>
+
+                    <th scope="col">Coverage</th>
+
+                    <th scope="col">
+                        Recent ({{ goal_progress.recent_count }})
+                    </th>
+
+                    <th scope="col">
+                        All selected ({{ goal_progress.count }})
+                    </th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for key, label in (
+                    ("defined", "Defined targets"),
+                    ("positive", "Positive targets"),
+                    ("zero", "Zero targets"),
+                    ("missing", "Missing targets"),
+                    ("fallback", "General fallback")
+                ) %}
+
+                    <tr>
+
+                        <td>{{ label }}</td>
+
+                        <td id="analytics-goal-recent-{{ key }}">{{ goal_progress.recent_coverage[key] }}</td>
+
+                        <td id="analytics-goal-history-{{ key }}">{{ goal_progress.coverage[key] }}</td>
+
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="muted detail-gap-note">
+
+        General fallback is included in defined targets.
+
+    </p>
+
+</section>

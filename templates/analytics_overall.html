@@ -1,0 +1,284 @@
+{% set summary = overall_metrics.summary %}
+{% set variability = overall_metrics.variability %}
+{% set change = overall_metrics.change %}
+{% set window = overall_metrics.window %}
+
+{% macro average(value) -%}
+
+    {{ "—" if value is none else "%.2f/%d"|format(value, max_total) }}
+
+{%- endmacro %}
+
+{% macro raw(value) -%}
+
+    {{ "—" if value is none else "%d/%d"|format(value, max_total) }}
+
+{%- endmacro %}
+
+<dl class="metric-grid">
+
+    <div class="stat-card">
+
+        <dt>Total selected mocks</dt>
+
+        <dd id="analytics-overall-count">{{ summary.count }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Latest score</dt>
+
+        <dd id="analytics-overall-latest">{{ raw(summary.latest.total if summary.latest else none) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Latest percentage of maximum marks</dt>
+
+        <dd id="analytics-overall-latest-percent">{{ "—" if summary.latest is none else "%.2f%%"|format(summary.latest.score_percent) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Current performance (recent mean)</dt>
+
+        <dd id="analytics-overall-current">{{ average(summary.recent_mean) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>All-selected-results average</dt>
+
+        <dd id="analytics-overall-average">{{ average(summary.history_mean) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Typical score (median)</dt>
+
+        <dd id="analytics-overall-median">{{ average(summary.median) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Highest score</dt>
+
+        <dd id="analytics-overall-best">{{ raw(summary.best[0].total if summary.best else none) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Lowest score</dt>
+
+        <dd id="analytics-overall-worst">{{ raw(summary.worst[0].total if summary.worst else none) }}</dd>
+
+    </div>
+
+</dl>
+
+{% if summary.latest %}
+
+    <p class="muted">
+        Latest selected mock: {{ summary.latest.test_date }}
+    </p>
+
+{% endif %}
+
+{% if summary.recent_count %}
+
+    <p id="analytics-overall-sample" class="muted">
+
+        Latest {{ summary.recent_count }} of {{ summary.count }}
+        selected mocks ·
+
+        {{ summary.recent_date_range[0] }}
+        to
+        {{ summary.recent_date_range[1] }}
+
+    </p>
+
+{% endif %}
+
+{% if summary.recent_provisional %}
+
+    <p id="analytics-overall-provisional" class="muted">
+
+        Provisional: fewer than {{ window }} selected mocks.
+
+    </p>
+
+{% endif %}
+
+{% if summary.median is none %}
+
+    <p class="muted">
+        Median requires at least 3 selected mocks.
+    </p>
+
+{% endif %}
+
+{% if summary.best %}
+
+    <h3>Highest and lowest results</h3>
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Highest and lowest results"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+
+                <tr>
+
+                    <th scope="col">Result</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Mock</th>
+                    <th scope="col">Institute</th>
+                    <th scope="col">Difficulty</th>
+                    <th scope="col">Raw score</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for kind, rows in (
+                    ("best", summary.best),
+                    ("worst", summary.worst)
+                ) %}
+
+                    {% for mock in rows %}
+
+                        <tr data-overall-extreme="{{ kind }}" data-mock-id="{{ mock.id }}">
+
+                            <td>
+                                {{ "Highest" if kind == "best" else "Lowest" }}
+                            </td>
+
+                            <td>{{ mock.test_date }}</td>
+
+                            <td>
+                                <a class="history-view-link"
+                                   href="{{ url_for('mock_detail', mock_id=mock.id) }}">
+                                    {{ mock.mock_name }} (#{{ mock.id }})
+                                </a>
+                            </td>
+
+                            <td>{{ mock.institute_name }}</td>
+
+                            <td>{{ mock.difficulty }}</td>
+
+                            <td>{{ mock.total }}/{{ max_total }}</td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+{% endif %}
+
+<h3>Recent consistency and change</h3>
+
+<dl class="metric-grid">
+
+    <div class="stat-card">
+
+        <dt>Recent sample standard deviation (marks)</dt>
+
+        <dd id="analytics-overall-sd">{{ "—" if variability.sample_sd is none else "%.2f"|format(variability.sample_sd) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Previous block mean</dt>
+
+        <dd id="analytics-overall-previous-mean">{{ average(change.previous.mean if change.available else none) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Recent block mean</dt>
+
+        <dd id="analytics-overall-recent-mean">{{ average(change.recent.mean if change.available else none) }}</dd>
+
+    </div>
+
+    <div class="stat-card">
+
+        <dt>Recent raw change (marks)</dt>
+
+        <dd id="analytics-overall-change">{% if change.change is none %}—{% elif change.change > 0 %}{{ "%+.2f"|format(change.change) }}{% else %}{{ "%.2f"|format(change.change) }}{% endif %}</dd>
+
+    </div>
+
+</dl>
+
+{% if change.available %}
+
+    <p class="muted">
+
+        Previous block: {{ change.previous.count }} mocks ·
+        {{ change.previous.date_range[0] }} to
+        {{ change.previous.date_range[1] }}.
+
+        Recent block: {{ change.recent.count }} mocks ·
+        {{ change.recent.date_range[0] }} to
+        {{ change.recent.date_range[1] }}.
+
+    </p>
+
+{% endif %}
+
+<p class="muted detail-gap-note">
+
+    Standard deviation describes score variability
+    over the latest {{ window }} selected mocks.
+
+    {% if variability.sample_sd is none %}
+
+        It requires at least {{ window }} selected mocks.
+
+    {% endif %}
+
+    Lower variability does not necessarily mean
+    better performance.
+
+</p>
+
+<p class="muted detail-gap-note">
+
+    Recent change compares the latest {{ window }}
+    selected mocks with the preceding {{ window }}.
+
+    {% if not change.available %}
+
+        At least {{ 2 * window }} selected mocks
+        are required.
+
+    {% endif %}
+
+    The blocks do not overlap.
+
+    Raw changes may reflect differences in difficulty
+    or institute composition.
+
+</p>

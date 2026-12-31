@@ -51,8 +51,10 @@ Build a lightweight, personal **offline MBA CET mock result tracker**. The user 
 - User-defined institutes and autocomplete from existing providers.
 - Personal section targets, automatic overall target, and saved target versions.
 - Combined dashboard with score trends, moving average, gaps, priorities, and insights.
-- Detailed overall, section, difficulty, and institute analysis.
-- Research-informed difficulty-matched period comparison when adequate data exists.
+- Filterable Overall Analytics containing descriptive statistics,
+  score trends, moving averages and difficulty-aware goal progress.
+- Section performance, consistency, difficulty composition and
+  improvement priorities through the combined Dashboard.
 - Direct two-mock comparison, filters, and descriptive statistics.
 - Locally bundled examination knowledge base and rule-based recommendations.
 - Professional, responsive interface: light, dark, high-contrast light, and high-contrast dark.
@@ -629,7 +631,7 @@ Purpose: understand preparation quickly, combined across every compatible instit
 │ Mock History ├──────────┴──────────┴────────┴────────────┤
 │ Analytics    │ Goal progress and improvement needed      │
 │ Goals        ├───────────────────────────────────────────┤
-│ Settings     │ Actual scores + 5-mock mean + target line  │
+│ Settings     │ Actual scores + 5-mock mean + target line │
 │              ├──────────────────────────┬────────────────┤
 │              │ Four section bars        │ Priorities     │
 │              │ actual/max/target/deficit│ and insights   │
@@ -674,15 +676,31 @@ Illustrative UI values from planning: current 115/150, best 123, ten mocks, goal
 
 ### 10.5 Analytics (four tabs)
 
-**Overall:** raw trend, moving average, target, overall and recent means, median, extrema, sample consistency, latest five vs prior five, target-hit counts/rates and all-positive-sections hits.
+### 10.5 Analytics
 
-**Sections:** four-section selector, raw trend with target, percent-of-maximum comparison, recent/all-time averages, best/worst, consistency, goal hit rate, recent change, deficit and proportional deficit.
+Analytics provides a single consolidated Overall view containing:
 
-**Difficulty:** counts and raw averages per label, recent and prior difficulty mixes, matched comparison requirements, result (if eligible) with two block summaries, same weights, per-level counts/means/spreads, coverage, excluded groups, raw vs matched change, explicit limitations. No individual adjusted scores or independent preparation journeys.
+- Raw score trends and moving averages.
+- Recent and historical means, median, highest and lowest scores.
+- Recent sample standard deviation.
+- Non-overlapping recent-five versus previous-five comparison.
+- Current difficulty-specific goals and General fallback.
+- Goal attainment, signed gaps and improvement requirements.
+- Overall and all-positive-section goal hit counts and rates.
+- Goal coverage and accessible chart data tables.
 
-**Institutes:** group counts, date ranges, average, best, difficulty mix; descriptive only, show sparse data. Do not label a provider harder, better, or predictive.
+Filters include institute, difficulty, inclusive date range,
+date presets and recent mock count.
 
-Filters: institute (all/specific), difficulty (all/easy/medium/hard), date range (all/custom/recent presets), recent mock count (all/3/5/10 when useful). Define filter order: select pattern, apply provider/difficulty/date, order, then take recent N. Always show selected sample and date range. Show filtered selection label; matching requires adequate shared levels, so disable matching in single-level filters. A section selector affects only section-specific presentation, not overall totals.
+Filters define the selected cohort before calculations begin.
+All selected records retain their original recorded marks.
+
+Separate Sections, Difficulty, Difficulty-matched and Institutes
+analytics interfaces are excluded from the initial release.
+Existing analytical engine functions are retained.
+
+The Dashboard remains the primary source of combined preparation
+statistics, section priorities, difficulty composition and insights.
 
 ### 10.6 Goals
 
@@ -845,10 +863,18 @@ Build in small reviewable stages. Keep the user as developer/decision-maker: sho
 - Ensure n, range, units, current-goal label and provisional states are visible.
 - **Done when:** all metrics agree with fixed fixtures and edits are reflected without stale cached results.
 
-### Stage 8 — Detailed analytics
-- Build Overall, Sections, Difficulty and Institutes tabs.
-- Implement consistent filter contract; expose matched overlap, coverage and limitations.
-- **Done when:** visual and automated checks validate filter counts, no-data states, single-level suppression and matched examples.
+### Stage 8 — Analytics
+
+- Stage 8.1: Shared filter infrastructure.
+- Stage 8.2: Overall performance statistics.
+- Stage 8.3: Interactive charts and difficulty-aware goal analytics.
+- Stages 8.4–8.7: Skipped by approved scope revision to prevent
+  unnecessary interface complexity.
+- Stage 8.8: Final integration and acceptance.
+
+**Done when:** the consolidated Analytics view is fully functional,
+all filters and mathematical eligibility rules are verified,
+all regression tests pass, and production data remains protected.
 
 ### Stage 9 — Data protection and settings
 - Implement backup/restore, retention, settings and safe shutdown.

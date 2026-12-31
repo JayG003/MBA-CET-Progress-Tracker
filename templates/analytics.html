@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="detail-layout">
+
+    <section class="panel"
+             aria-labelledby="analytics-selection-heading">
+
+        <h2 id="analytics-selection-heading">
+            Analysis selection
+        </h2>
+
+        <form class="history-filters"
+              method="get"
+              action="{{ url_for('analytics_page') }}">
+
+            <input type="hidden"
+                   name="tab"
+                   value="{{ active_tab }}">
+
+            <div class="form-grid">
+
+                <div class="form-field">
+
+                    <label for="analytics-institute">
+                        Institute
+                    </label>
+
+                    <select id="analytics-institute"
+                            name="institute">
+
+                        <option value=""
+                            {% if not filters.institute %}selected{% endif %}>
+                            All institutes
+                        </option>
+
+                        {% for institute in institutes %}
+
+                            <option value="{{ institute.id }}"
+                                {% if filters.institute == (institute.id|string) %}selected{% endif %}>
+                                {{ institute.name }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-field">
+
+                    <label for="analytics-difficulty">
+                        Difficulty
+                    </label>
+
+                    <select id="analytics-difficulty"
+                            name="difficulty">
+
+                        <option value=""
+                            {% if not filters.difficulty %}selected{% endif %}>
+                            All difficulties
+                        </option>
+
+                        {% for difficulty in difficulties %}
+
+                            <option value="{{ difficulty }}"
+                                {% if filters.difficulty == difficulty %}selected{% endif %}>
+                                {{ difficulty }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-field">
+
+                    <label for="analytics-from">
+                        From date
+                    </label>
+
+                    <input id="analytics-from"
+                           type="date"
+                           name="date_from"
+                           value="{{ filters.date_from }}">
+
+                </div>
+
+                <div class="form-field">
+
+                    <label for="analytics-to">
+                        To date
+                    </label>
+
+                    <input id="analytics-to"
+                           type="date"
+                           name="date_to"
+                           value="{{ filters.date_to }}">
+
+                </div>
+
+                <div class="form-field">
+
+                    <label for="analytics-recent">
+                        Recent mocks
+                    </label>
+
+                    <select id="analytics-recent"
+                            name="recent">
+
+                        <option value=""
+                            {% if not filters.recent %}selected{% endif %}>
+                            All matching mocks
+                        </option>
+
+                        {% for count in recent_options %}
+
+                            <option value="{{ count }}"
+                                {% if filters.recent == count %}selected{% endif %}>
+                                Latest {{ count }} mocks
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+
+                <button class="button-primary"
+                        type="submit">
+                    Apply filters
+                </button>
+
+                <a class="button-secondary"
+                   href="{{ url_for('analytics_page', tab=active_tab) }}">
+                    Reset filters
+                </a>
+
+            </div>
+
+        </form>
+
+        <nav class="form-actions"
+             aria-label="Date range shortcuts">
+
+            <a class="button-secondary"
+               href="{{ url_for('analytics_page', **all_dates_query) }}">
+                All dates
+            </a>
+
+            {% for days, query in date_presets.items() %}
+
+                <a id="analytics-preset-{{ days }}"
+                   href="{{ url_for('analytics_page', **query) }}"
+                   class="button-secondary">
+                    Last {{ days }} days
+                </a>
+
+            {% endfor %}
+
+        </nav>
+
+        {% if filter_error %}
+
+            <p id="analytics-filter-error"
+               class="form-error"
+               role="alert">
+                {{ filter_error }}
+            </p>
+
+        {% endif %}
+
+        <dl class="metric-grid">
+
+            <div class="stat-card">
+
+                <dt>All compatible mocks</dt>
+
+                <dd id="analytics-total-count">{{ total_count }}</dd>
+
+            </div>
+
+            <div class="stat-card">
+
+                <dt>Selected mocks</dt>
+
+                <dd id="analytics-selected-count">{{ "—" if filter_error else selected_count }}</dd>
+
+            </div>
+
+            <div class="stat-card">
+
+                <dt>Selection</dt>
+
+                <dd>
+                    {% if filter_error %}
+                        Invalid filters
+                    {% elif active_filters %}
+                        Filtered results
+                    {% else %}
+                        All results
+                    {% endif %}
+                </dd>
+
+            </div>
+
+        </dl>
+
+        {% if date_range %}
+
+            <p id="analytics-date-range"
+               class="muted">{{ date_range[0] }} to {{ date_range[1] }}</p>
+
+        {% endif %}
+
+        <p class="muted detail-gap-note">
+            Institute, difficulty and inclusive date filters
+            apply before the recent-mock limit.
+            Every selected mock retains its original recorded marks.
+        </p>
+
+    </section>
+
+    <section id="analytics-content" data-tab="{{ active_tab }}"
+             class="panel"
+             aria-labelledby="analytics-tab-heading">
+
+        <h2 id="analytics-tab-heading">
+            {{ analytics_tabs[active_tab] }} analysis
+        </h2>
+
+        {% if active_tab == "overall" and overall_metrics is not none %}
+
+            {% include "analytics_overall.html" %}
+
+        {% endif %}
+
+        {% if filter_error %}
+
+            <p>Correct the filters to view the selection.</p>
+
+        {% elif total_count == 0 %}
+
+            <p id="analytics-empty">
+                No mock results yet.
+                <a href="{{ url_for('add_mock') }}">Add a mock</a>
+                to start analysing performance.
+            </p>
+
+        {% elif not selected_mocks %}
+
+            <p id="analytics-no-match">
+                No mocks match the selected filters.
+            </p>
+
+        {% else %}
+
+            <details>
+
+                <summary>
+                    Selected mock results ({{ selected_count }})
+                </summary>
+
+                <div class="table-scroll"
+                     role="region"
+                     aria-label="Selected mock results"
+                     tabindex="0">
+
+                    <table class="history-table">
+
+                        <thead>
+
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col">Mock</th>
+                                <th scope="col">Institute</th>
+                                <th scope="col">Difficulty</th>
+                                <th scope="col">Raw score</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for mock in selected_mocks %}
+
+                                <tr data-analytics-mock-id="{{ mock.id }}">
+
+                                    <td>{{ mock.test_date }}</td>
+
+                                    <td>
+
+                                        <a class="history-view-link"
+                                        href="{{ url_for('mock_detail', mock_id=mock.id) }}">
+
+                                            {{ mock.mock_name }} (#{{ mock.id }})
+
+                                        </a>
+
+                                    </td>
+
+                                    <td>{{ mock.institute_name }}</td>
+
+                                    <td>{{ mock.difficulty }}</td>
+
+                                    <td>{{ mock.total }}/{{ max_total }}</td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </details>
+
+        {% endif %}
+
+    </section>
+
+    {% if active_tab == "overall" and overall_metrics is not none %}
+
+        {% include "analytics_goal_progress.html" %}
+
+        {% with chart_prefix="analytics" %}
+
+            {% include "score_trend.html" %}
+
+        {% endwith %}
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

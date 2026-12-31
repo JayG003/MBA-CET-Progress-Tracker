@@ -6,7 +6,7 @@ import json
 
 from pathlib import Path
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 
 from flask import (
     Flask,
@@ -93,6 +93,73 @@ HISTORY_QUERY_FIELDS = (
     "recent",
     "sort"
 )
+
+ANALYTICS_FILTER_FIELDS = (
+    "institute",
+    "difficulty",
+    "date_from",
+    "date_to",
+    "recent"
+)
+
+ANALYTICS_TABS = {
+    "overall": "Overall"
+}
+
+def build_score_trend(
+    mocks,
+    goal_profiles,
+    *,
+    pattern,
+    defaults,
+    general_target
+):
+    """Prepare the shared score-trend chart for the supplied cohort."""
+
+    rows = []
+
+    for row in moving_average(
+        mocks,
+        pattern=pattern,
+        defaults=defaults
+    ):
+
+        evaluation = evaluate_mock_goal(
+            row,
+            goal_profiles,
+            pattern=pattern
+        )
+
+        goal = evaluation["goals"]
+
+        scope = (
+            None if goal is None
+            else goal["goal_scope"]
+        )
+
+        if scope == "General":
+            scope = "General fallback"
+
+        rows.append({
+            "id": row["id"],
+            "date": row["test_date"],
+            "name": row["mock_name"],
+            "institute": row["institute_name"],
+            "difficulty": row["difficulty"],
+            "total": row["total"],
+            "mean": row["moving_average"],
+            "count": row["recent_count"],
+            "provisional": row["recent_provisional"],
+            "target": evaluation["goal_total"],
+            "scope": scope
+        })
+
+    return {
+        "maximum_marks": pattern["value"]["marks"],
+        "window": defaults["window"],
+        "general_target": general_target,
+        "rows": rows
+    }
 
 def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
     project_root = Path(__file__).resolve().parent
@@ -257,48 +324,13 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
             trend_rows = []
 
-            for row in moving_average(
+            chart_data = build_score_trend(
                 records,
+                goal_profiles,
                 pattern=pattern,
-                defaults=defaults
-            ):
-
-                evaluation = evaluate_mock_goal(
-                    row,
-                    goal_profiles,
-                    pattern=pattern
-                )
-
-                goal = evaluation["goals"]
-
-                scope = (
-                    None if goal is None
-                    else goal["goal_scope"]
-                )
-
-                if scope == "General":
-                    scope = "General fallback"
-
-                trend_rows.append({
-                    "id": row["id"],
-                    "date": row["test_date"],
-                    "name": row["mock_name"],
-                    "institute": row["institute_name"],
-                    "difficulty": row["difficulty"],
-                    "total": row["total"],
-                    "mean": row["moving_average"],
-                    "count": row["recent_count"],
-                    "provisional": row["recent_provisional"],
-                    "target": evaluation["goal_total"],
-                    "scope": scope
-                })
-
-            chart_data = {
-                "maximum_marks": summary["maximum_marks"],
-                "window": defaults["window"],
-                "general_target": general_target,
-                "rows": trend_rows
-            }
+                defaults=defaults,
+                general_target=general_target
+            )
 
         except (sqlite3.Error, ValueError):
 
@@ -1474,11 +1506,318 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
     @app.get("/analytics")
     def analytics_page():
-        return render_template(
-            "placeholder.html",
-            page_title="Analytics",
-            placeholder_message="Analytics display is not implemented yet."
+
+        filters = {
+            name: request.args.get(name, "").strip()
+            for name in ANALYTICS_FILTER_FIELDS
+        }
+
+        tab = (
+            request.args.get("tab", "overall").strip()
+            or "overall"
         )
+
+        try:
+
+            with closing(connect_db(db_path)) as conn:
+
+                with conn:
+
+                    conn.execute("BEGIN")
+
+                    records = list_mocks(conn)
+                    institutes = list_institutes(conn)
+
+                    goal_profiles = (
+                        {
+                            scope: get_current_goals(
+                                conn,
+                                pattern["id"],
+                                goal_scope=scope
+                            )
+                            for scope in GOAL_SCOPES
+                        }
+                        if tab == "overall" else None
+                    )
+
+            mocks = prepare_mocks(
+                [
+                    record for record in records
+                    if record["pattern_id"] == pattern["id"]
+                ],
+                pattern=pattern
+            )
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception(
+                "Unable to load analytics."
+            )
+
+            return render_template(
+                "placeholder.html",
+                page_title="Analytics",
+                placeholder_message=(
+                    "Unable to load analytics. Please try again."
+                )
+            ), 503
+
+        total_count = len(mocks)
+
+        institute_ids = {
+            str(row["id"])
+            for row in institutes
+        }
+
+        difficulties = (
+            "Easy", "Medium", "Hard"
+        )
+
+        recent_options = (
+            "3", "5", "10"
+        )
+
+        filter_error = None
+
+        if (
+            tab not in ANALYTICS_TABS
+            or any(
+                len(request.args.getlist(name)) > 1
+                for name in (
+                    *ANALYTICS_FILTER_FIELDS, "tab"
+                )
+            )
+            or (
+                filters["institute"]
+                and filters["institute"] not in institute_ids
+            )
+            or (
+                filters["difficulty"]
+                and filters["difficulty"] not in difficulties
+            )
+            or (
+                filters["recent"]
+                and filters["recent"] not in recent_options
+            )
+        ):
+
+            filter_error = (
+                "Invalid analytics filter or tab selection."
+            )
+
+        date_from = filters["date_from"]
+        date_to = filters["date_to"]
+
+        if filter_error is None:
+
+            try:
+
+                for value in (date_from, date_to):
+
+                    if (
+                        value
+                        and date.fromisoformat(value).isoformat() != value
+                    ):
+                        raise ValueError("Invalid date format.")
+
+            except ValueError:
+
+                filter_error = (
+                    "Enter valid dates in YYYY-MM-DD format."
+                )
+
+            else:
+
+                if (
+                    date_from
+                    and date_to
+                    and date_from > date_to
+                ):
+
+                    filter_error = (
+                        "From date must be on or before To date."
+                    )
+
+        if tab not in ANALYTICS_TABS:
+            tab = "overall"
+
+        if filter_error:
+
+            mocks = []
+            active_filters = {}
+
+        else:
+
+            if filters["institute"]:
+
+                mocks = [
+                    row for row in mocks
+                    if str(row["institute_id"]) == filters["institute"]
+                ]
+
+            if filters["difficulty"]:
+
+                mocks = [
+                    row for row in mocks
+                    if row["difficulty"] == filters["difficulty"]
+                ]
+
+            if date_from:
+
+                mocks = [
+                    row for row in mocks
+                    if row["test_date"] >= date_from
+                ]
+
+            if date_to:
+
+                mocks = [
+                    row for row in mocks
+                    if row["test_date"] <= date_to
+                ]
+
+            # prepare_mocks has already sorted
+            # by test date and ID.
+
+            if filters["recent"]:
+
+                mocks = mocks[
+                    -int(filters["recent"]):
+                ]
+
+            active_filters = {
+                name: value
+                for name, value in filters.items()
+                if value
+            }
+
+        analytics_return_query = dict(active_filters)
+
+        if not filter_error and request.args.get("tab"):
+
+            analytics_return_query["tab"] = tab
+
+        today = date.today()
+
+        preset_base = {
+            "tab": tab,
+            **{
+                name: value
+                for name, value in active_filters.items()
+                if name not in ("date_from", "date_to")
+            }
+        }
+
+        date_presets = {
+            days: {
+                **preset_base,
+                "date_from": (
+                    today - timedelta(days=days - 1)
+                ).isoformat(),
+                "date_to": today.isoformat()
+            }
+            for days in (30, 90)
+        }
+
+        date_range = (
+            (
+                mocks[0]["test_date"],
+                mocks[-1]["test_date"]
+            )
+            if mocks else None
+        )
+
+        overall_metrics = None
+        goal_progress = None
+        chart_data = None
+
+        if tab == "overall" and not filter_error:
+
+            try:
+                defaults = get_analysis_defaults(knowledge)
+
+                overall_metrics = {
+                    "window": defaults["window"],
+
+                    "summary": overall_summary(
+                        mocks,
+                        pattern=pattern,
+                        defaults=defaults
+                    ),
+
+                    "variability": variability_summary(
+                        mocks,
+                        pattern=pattern,
+                        defaults=defaults
+                    ),
+
+                    "change": adjacent_block_change(
+                        mocks,
+                        pattern=pattern,
+                        defaults=defaults
+                    )
+                }
+
+                general_target = goal_summary(
+                    [],
+                    goal_profiles["General"],
+                    pattern=pattern,
+                    defaults=defaults
+                )["goal_total"]
+
+                goal_progress = combined_goal_summary(
+                    mocks,
+                    goal_profiles,
+                    pattern=pattern,
+                    defaults=defaults
+                )
+
+                chart_data = build_score_trend(
+                    mocks,
+                    goal_profiles,
+                    pattern=pattern,
+                    defaults=defaults,
+                    general_target=general_target
+                )
+
+            except ValueError:
+
+                app.logger.exception(
+                    "Unable to calculate overall analytics."
+                )
+
+                return render_template(
+                    "placeholder.html",
+                    page_title="Analytics",
+                    placeholder_message=(
+                        "Unable to calculate overall analytics. "
+                        "Please try again."
+                    )
+                ), 503
+
+        return render_template(
+            "analytics.html",
+            page_title="Analytics",
+            analytics_tabs=ANALYTICS_TABS,
+            active_tab=tab,
+            filters=filters,
+            active_filters=active_filters,
+            analytics_return_query=analytics_return_query,
+            filter_error=filter_error,
+            institutes=institutes,
+            difficulties=difficulties,
+            recent_options=recent_options,
+            total_count=total_count,
+            selected_count=len(mocks),
+            selected_mocks=mocks,
+            overall_metrics=overall_metrics,
+            goal_progress=goal_progress,
+            chart_data=chart_data,
+            date_range=date_range,
+            date_presets=date_presets,
+            all_dates_query=preset_base,
+            max_total=pattern["value"]["marks"]
+        ), 400 if filter_error else 200
 
     def render_goals_page(
         values=None,
@@ -1834,9 +2173,15 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
             return_query["mock_id"] = int(ids[0])
 
+        return_fields = (
+            (*ANALYTICS_FILTER_FIELDS, "tab")
+            if destination == "analytics_page"
+            else HISTORY_QUERY_FIELDS
+        )
+
         allowed_return_fields = {
             f"return_{name}": name
-            for name in HISTORY_QUERY_FIELDS
+            for name in return_fields
         }
 
         for field in request.form:
@@ -1887,9 +2232,16 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
                 continue
 
             if (
-                destination != "mock_history"
+                destination not in (
+                    "mock_history",
+                    "analytics_page"
+                )
                 or field not in allowed_return_fields
                 or len(values) != 1
+                or (
+                    field == "return_tab"
+                    and values[0] not in ANALYTICS_TABS
+                )
             ):
                 return render_settings(
                     error="Invalid return query.",

@@ -170,6 +170,16 @@
                                name="return_goal_profile"
                                value="{{ goal_profile }}">
 
+                    {% elif request.endpoint == "analytics_page" and analytics_return_query is defined %}
+
+                        {% for name, value in analytics_return_query.items() %}
+
+                            <input type="hidden"
+                                   name="return_{{ name }}"
+                                   value="{{ value }}">
+
+                        {% endfor %}
+
                     {% elif request.endpoint == "mock_history" %}
 
                         {% for name in history_query_fields %}

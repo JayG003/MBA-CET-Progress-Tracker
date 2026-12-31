@@ -1,21 +1,17 @@
 (() => {
     "use strict";
 
-    const source = document.getElementById(
-        "dashboard-chart-data"
-    );
+    const prefix = document.getElementById("analytics-chart-data")
+        ? "analytics"
+        : "dashboard";
 
-    const canvas = document.getElementById(
-        "dashboard-score-chart"
-    );
+    const source = document.getElementById(prefix + "-chart-data");
 
-    const container = document.getElementById(
-        "dashboard-chart-container"
-    );
+    const canvas = document.getElementById(prefix + "-score-chart");
 
-    const status = document.getElementById(
-        "dashboard-chart-status"
-    );
+    const container = document.getElementById(prefix + "-chart-container");
+
+    const status = document.getElementById(prefix + "-chart-status");
 
     if (!source || !canvas || !container || !status) {
         return;

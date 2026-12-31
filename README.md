@@ -1,7 +1,7 @@
 # MBA CET Mock Test Tracker
 
 - **Application version:** 0.1.0
-- **Development stage:** Stage 7 — Dashboard functional acceptance completed
+- **Development stage:** Stage 8 — Functional acceptance completed
 - **Target examination:** MAH MBA/MMS CET 2027
 - **Platform:** Windows
 - **Application type:** Offline, single-user application
@@ -495,6 +495,38 @@ Final database integrity and foreign key verification passed.
 
 Production databases, settings and previous accepted test
 databases remained unchanged.
+
+### Analytics
+
+The application provides a consolidated Analytics view with:
+
+- Institute, difficulty, date-range and recent-count filters.
+- Overall performance statistics and recent consistency.
+- Interactive raw-score and moving-average charts.
+- Difficulty-specific goal evaluation and General fallback.
+- Achievement rates, goal gaps, improvement requirements and coverage.
+- Accessible chart data tables.
+
+The Analytics interface intentionally uses one consolidated view
+to avoid duplicating Dashboard functionality.
+
+### Stage 8 acceptance baseline
+
+| Verification | Result |
+|---|---|
+| Database tests | 66 passed |
+| Mathematical analytics tests | 173 passed |
+| Dashboard route tests | 42 passed |
+| Analytics route tests | 30 passed |
+| Full regression suite | 640 passed |
+| Database integrity | PASS |
+| Protected production files | Unchanged |
+
+Focused test categories are included in the complete regression suite.
+
+Stages 8.4–8.7 were intentionally skipped following an approved
+scope revision. Existing analytical engine functions remain
+available for future development.
 
 ## 13. Project structure
 
