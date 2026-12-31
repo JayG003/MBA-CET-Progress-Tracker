@@ -2,38 +2,1008 @@
 
 {% block content %}
 
-    <section class="panel" aria-labelledby="overview-title">
+<div class="detail-layout">
 
-        <h2 id="overview-title">Performance overview</h2>
+<section class="panel" aria-labelledby="overview-title">
+
+    <div class="history-toolbar">
+
+        <div>
+            <h2 id="overview-title">Performance overview</h2>
+            <p class="muted">All institutes and difficulties</p>
+        </div>
+
+        <a id="dashboard-add"
+           class="button-primary"
+           href="{{ url_for('add_mock') }}">Add Mock</a>
+
+    </div>
+
+    <dl class="metric-grid">
+
+        <div class="stat-card">
+
+            <dt>Current performance</dt>
+
+            <dd id="dashboard-recent-mean">{% if summary.recent_mean is none %}—{% else %}{{ "%.2f"|format(summary.recent_mean) }}/{{ summary.maximum_marks }}{% endif %}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Best score</dt>
+
+            <dd id="dashboard-best">{% if summary.best %}{{ summary.best[0].total }}/{{ summary.maximum_marks }}{% else %}—{% endif %}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Mock tests</dt>
+
+            <dd id="dashboard-count">{{ summary.count }}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>General reference target</dt>
+
+            <dd id="dashboard-general-target">{% if general_target is none %}Not set{% else %}{{ general_target }}/{{ summary.maximum_marks }}{% endif %}</dd>
+
+        </div>
+
+    </dl>
+
+    {% if summary.recent_count %}
+
+        <p id="dashboard-sample" class="muted">
+
+            Latest {{ summary.recent_count }} of {{ summary.count }} mocks ·
+            {{ summary.recent_date_range[0] }} to {{ summary.recent_date_range[1] }}
+
+        </p>
+
+        {% if summary.recent_provisional %}
+
+            <p id="dashboard-provisional" class="muted">
+
+                Provisional: fewer than {{ window }} mocks available.
+
+            </p>
+
+        {% endif %}
+
+    {% else %}
+
+        <p id="dashboard-empty">No mock results yet.</p>
+
+    {% endif %}
+
+    <dl class="detail-metadata">
+
+        <div>
+
+            <dt>Latest score</dt>
+
+            <dd id="dashboard-latest">{% if summary.latest is none %}—{% else %}{{ summary.latest.total }}/{{ summary.maximum_marks }}{% endif %}</dd>
+
+        </div>
+
+        {% if summary.latest %}
+
+            <div>
+
+                <dt>Latest mock date</dt>
+
+                <dd>{{ summary.latest.test_date }}</dd>
+
+            </div>
+
+        {% endif %}
+
+    </dl>
+
+    {% if general_target is none %}
+
+        <a id="dashboard-goals"
+           class="button-secondary"
+           href="{{ url_for('goals_page') }}">Set General goal</a>
+
+    {% endif %}
+
+</section>
+
+<section class="panel" aria-labelledby="goal-progress-heading">
+
+    <h2 id="goal-progress-heading">Goal progress</h2>
+
+    <p class="muted">
+
+        Current applicable targets for each mock's difficulty.
+        General is used only when a specific target is missing.
+
+    </p>
+
+    {% if not goal_progress.recent_count %}
+
+        <p id="dashboard-goal-empty">No mock results yet.</p>
+
+    {% elif not goal_progress.recent_coverage.positive %}
+
+        <p id="dashboard-goal-unavailable" class="muted">
+
+            No positive applicable targets in the recent sample.
+            Attainment and improvement needed are unavailable.
+
+        </p>
+
+    {% endif %}
+
+    <dl class="metric-grid">
+
+        <div class="stat-card">
+
+            <dt>Recent goal attainment</dt>
+
+            <dd id="dashboard-goal-attainment">{{ "—" if goal_progress.attainment_percent is none else "%.2f%%"|format(goal_progress.attainment_percent) }}</dd>
+
+            {% if goal_progress.attainment_percent is not none %}
+
+                <progress id="dashboard-goal-bar"
+                          class="score-progress detail-progress"
+                          value="{{ [goal_progress.attainment_percent, 100]|min }}"
+                          max="100"
+                          aria-label="Recent goal attainment, capped at 100 percent">
+
+                </progress>
+
+            {% endif %}
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Overall improvement needed (marks)</dt>
+
+            <dd id="dashboard-goal-improvement">{{ "—" if goal_progress.improvement_needed is none else "%.2f"|format(goal_progress.improvement_needed) }}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent mean applicable target</dt>
+
+            <dd id="dashboard-goal-target">{% if goal_progress.recent_goal_mean is none %}—{% else %}{{ "%.2f"|format(goal_progress.recent_goal_mean) }}/{{ summary.maximum_marks }}{% endif %}</dd>
+
+        </div>
+
+        <div class="stat-card">
+
+            <dt>Recent signed goal gap (marks)</dt>
+
+            <dd id="dashboard-goal-gap">{% if goal_progress.signed_gap is none %}—{% elif goal_progress.signed_gap > 0 %}{{ "%+.2f"|format(goal_progress.signed_gap) }}{% else %}{{ "%.2f"|format(goal_progress.signed_gap) }}{% endif %}</dd>
+
+        </div>
+
+    </dl>
+
+    <dl class="detail-metadata">
+
+        <div>
+
+            <dt>Recent mean score (defined targets)</dt>
+
+            <dd id="dashboard-goal-observed">{% if goal_progress.recent_goal_raw_mean is none %}—{% else %}{{ "%.2f"|format(goal_progress.recent_goal_raw_mean) }}/{{ summary.maximum_marks }}{% endif %}</dd>
+
+        </div>
+
+        <div>
+
+            <dt>Goal hits (all history)</dt>
+
+            <dd id="dashboard-goal-hits">{% if goal_progress.hit_count is none %}—{% else %}{{ goal_progress.hit_count }} of {{ goal_progress.coverage.positive }}{% endif %}</dd>
+
+        </div>
+
+        <div>
+
+            <dt>Goal hit rate (all history)</dt>
+
+            <dd id="dashboard-goal-hit-rate">{{ "—" if goal_progress.hit_rate is none else "%.2f%%"|format(goal_progress.hit_rate) }}</dd>
+
+        </div>
+
+    </dl>
+
+    <p class="muted detail-gap-note">
+
+        Target and score means and signed gap use mocks with defined
+        targets, including zero targets. Attainment, improvement and
+        goal hits use positive targets only. Hit rate requires at least
+        five eligible mocks.
+
+    </p>
+
+    <h3>Goal coverage</h3>
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Goal coverage"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+
+                <tr>
+
+                    <th scope="col">Coverage</th>
+
+                    <th scope="col">Recent ({{ goal_progress.recent_count }})</th>
+
+                    <th scope="col">All history ({{ goal_progress.count }})</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for key, label in (
+                    ("defined", "Defined targets"),
+                    ("positive", "Positive targets"),
+                    ("zero", "Zero targets"),
+                    ("missing", "Missing targets"),
+                    ("fallback", "General fallback")
+                ) %}
+
+                    <tr>
+
+                        <th scope="row">{{ label }}</th>
+
+                        <td id="dashboard-goal-recent-{{ key }}">{{ goal_progress.recent_coverage[key] }}</td>
+
+                        <td id="dashboard-goal-history-{{ key }}">{{ goal_progress.coverage[key] }}</td>
+
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="muted detail-gap-note">
+
+        General fallback is included in defined targets.
+        Goal attainment measures progress against personal targets,
+        not normalized exam performance.
+
+    </p>
+
+</section>
+
+<section class="panel dashboard-trend-panel"
+         aria-labelledby="score-trend-heading">
+
+    <h2 id="score-trend-heading">Score trend</h2>
+
+    {% if chart_data.rows %}
 
         <p class="muted">
-            Dashboard statistics will be available after analytics integration.
+
+            All mock results in chronological order.
+            Goal lines use current targets, not historical goal versions.
+
+        </p>
+
+        <p class="muted" id="dashboard-chart-key">
+
+            Raw score markers: Easy (circle), Medium (diamond), Hard (triangle).
+            Hollow moving-average markers indicate fewer than {{ chart_data.window }} mocks.
+            Missing targets produce gaps; zero targets appear at zero.
+
+        </p>
+
+        <div id="dashboard-chart-container"
+             class="dashboard-chart"
+             hidden>
+
+            <canvas id="dashboard-score-chart"
+                    role="img"
+                    aria-label="Raw scores, moving average and current goal targets by mock"
+                    aria-describedby="dashboard-chart-key">
+
+                See the score trend data table below.
+
+            </canvas>
+
+        </div>
+
+        <p id="dashboard-chart-status"
+           class="muted"
+           role="status">
+
+            Interactive chart unavailable. Use the data table below.
+
+        </p>
+
+        <details class="dashboard-chart-details">
+
+            <summary>Score trend data</summary>
+
+            <div class="table-scroll"
+                 role="region"
+                 aria-label="Score trend data"
+                 tabindex="0">
+
+                <table id="dashboard-chart-table"
+                       class="history-table">
+
+                    <thead>
+
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Mock</th>
+                            <th scope="col">Institute</th>
+                            <th scope="col">Difficulty</th>
+                            <th scope="col">Raw score</th>
+                            <th scope="col">Moving average</th>
+                            <th scope="col">Sample</th>
+                            <th scope="col">Applicable target</th>
+                            <th scope="col">Goal scope</th>
+                            <th scope="col">General reference</th>
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in chart_data.rows %}
+
+                            <tr data-chart-mock-id="{{ row.id }}">
+
+                                <td>{{ row.date }}</td>
+
+                                <th scope="row">
+                                    {{ row.name }} (#{{ row.id }})
+                                </th>
+
+                                <td>{{ row.institute }}</td>
+
+                                <td>{{ row.difficulty }}</td>
+
+                                <td>
+                                    {{ row.total }}/{{ chart_data.maximum_marks }}
+                                </td>
+
+                                <td>
+                                    {{ "%.2f"|format(row.mean) }}/{{ chart_data.maximum_marks }}
+                                </td>
+
+                                <td>
+                                    {{ row.count }}{% if row.provisional %} (provisional){% endif %}
+                                </td>
+
+                                <td>
+                                    {% if row.target is none %}
+                                        —
+                                    {% else %}
+                                        {{ row.target }}/{{ chart_data.maximum_marks }}
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    {{ row.scope if row.scope is not none else "—" }}
+                                </td>
+
+                                <td>
+                                    {% if chart_data.general_target is none %}
+                                        —
+                                    {% else %}
+                                        {{ chart_data.general_target }}/{{ chart_data.maximum_marks }}
+                                    {% endif %}
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </details>
+
+        <script id="dashboard-chart-data" type="application/json">{{ chart_data|tojson }}</script>
+
+        <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"
+                defer></script>
+
+        <script src="{{ url_for('static', filename='js/charts.js') }}"
+                defer></script>
+
+        <script src="{{ url_for('static', filename='js/dashboard_chart.js') }}"
+                defer></script>
+
+    {% else %}
+
+        <p id="dashboard-chart-empty">
+            Add a mock result to view the score trend.
+        </p>
+
+    {% endif %}
+
+</section>
+
+<div class="dashboard-section-grid">
+
+    <section class="panel"
+             aria-labelledby="dashboard-sections-heading">
+
+        <h2 id="dashboard-sections-heading">
+            Section performance
+        </h2>
+
+        {% if section_progress.recent_count %}
+
+            <p id="dashboard-section-sample" class="muted">
+
+                Latest {{ section_progress.recent_count }} of {{ section_progress.count }} mocks ·
+                {{ section_progress.recent_date_range[0] }} to {{ section_progress.recent_date_range[1] }}
+
+            </p>
+
+            {% if section_progress.recent_provisional %}
+
+                <p id="dashboard-section-provisional" class="muted">
+
+                    Provisional: fewer than {{ window }} mocks available.
+
+                </p>
+
+            {% endif %}
+
+            <p class="muted detail-gap-note">
+
+                Filled bars show raw mean marks as a share of each section maximum.
+                The vertical marker shows the mean applicable target where defined.
+
+            </p>
+
+        {% else %}
+
+            <p id="dashboard-section-empty">
+                No mock results yet.
+            </p>
+
+        {% endif %}
+
+        {% for code, metrics in section_progress.sections.items() %}
+
+            {% set prefix = "dashboard-section-" ~ code|lower ~ "-" %}
+
+            <article class="dashboard-section-card">
+
+                <div class="dashboard-section-heading">
+
+                    <h3>
+                        {{ code }} — {{ section_names[code] }}
+                    </h3>
+
+                    <strong id="{{ prefix }}mean">{% if metrics.recent_mean is none %}—{% else %}{{ "%.2f"|format(metrics.recent_mean) }}/{{ metrics.maximum_marks }}{% endif %}</strong>
+
+                </div>
+
+                {% if metrics.recent_mean is not none %}
+
+                    <div class="dashboard-section-bar">
+
+                        <progress id="{{ prefix }}bar"
+                                  class="score-progress"
+                                  value="{{ metrics.recent_mean }}"
+                                  max="{{ metrics.maximum_marks }}"
+                                  aria-label="{{ code }} mean raw score">
+
+                        </progress>
+
+                        {% if metrics.recent_goal_mean is not none %}
+
+                            <span id="{{ prefix }}marker"
+                                  class="dashboard-section-marker"
+                                  style="--goal-mark: {{ metrics.recent_goal_mean }}; --section-max: {{ metrics.maximum_marks }};"
+                                  aria-hidden="true"></span>
+
+                        {% endif %}
+
+                    </div>
+
+                {% endif %}
+
+                <p class="muted">
+
+                    <span id="{{ prefix }}percent">{{ "—" if metrics.percent_maximum is none else "%.2f%%"|format(metrics.percent_maximum) }}</span>
+                    of section maximum
+
+                </p>
+
+                <dl class="detail-metadata">
+
+                    <div>
+
+                        <dt>Mean applicable target</dt>
+
+                        <dd id="{{ prefix }}target">{% if metrics.recent_goal_mean is none %}—{% else %}{{ "%.2f"|format(metrics.recent_goal_mean) }}/{{ metrics.maximum_marks }}{% endif %}</dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Mean score (defined targets)</dt>
+
+                        <dd id="{{ prefix }}observed">{% if metrics.recent_goal_raw_mean is none %}—{% else %}{{ "%.2f"|format(metrics.recent_goal_raw_mean) }}/{{ metrics.maximum_marks }}{% endif %}</dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Goal attainment</dt>
+
+                        <dd id="{{ prefix }}attainment">{{ "—" if metrics.goal_attainment_percent is none else "%.2f%%"|format(metrics.goal_attainment_percent) }}</dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Goal gap (marks)</dt>
+
+                        <dd id="{{ prefix }}gap">{% if metrics.signed_gap is none %}—{% elif metrics.signed_gap > 0 %}{{ "%+.2f"|format(metrics.signed_gap) }}{% else %}{{ "%.2f"|format(metrics.signed_gap) }}{% endif %}</dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Deficit (average marks)</dt>
+
+                        <dd id="{{ prefix }}deficit">{{ "—" if metrics.deficit is none else "%.2f"|format(metrics.deficit) }}</dd>
+
+                    </div>
+
+                </dl>
+
+                <p class="muted detail-gap-note">
+
+                    Recent targets:
+                    <span id="{{ prefix }}defined">{{ metrics.recent_coverage.defined }}</span> defined ·
+                    <span id="{{ prefix }}positive">{{ metrics.recent_coverage.positive }}</span> positive ·
+                    <span id="{{ prefix }}zero">{{ metrics.recent_coverage.zero }}</span> zero ·
+                    <span id="{{ prefix }}missing">{{ metrics.recent_coverage.missing }}</span> missing ·
+                    <span id="{{ prefix }}fallback">{{ metrics.recent_coverage.fallback }}</span> General fallback
+
+                </p>
+
+            </article>
+
+        {% endfor %}
+
+        <p class="muted detail-gap-note">
+
+            Target markers and goal gaps include defined zero targets.
+            Attainment and deficits use only positive targets.
+            Coverage can differ by section.
+            General fallback is included in defined targets.
+
+        </p>
+
+    </section>
+
+    <section class="panel"
+             aria-labelledby="section-priority-heading">
+
+        <h2 id="section-priority-heading">
+            Improvement priorities
+        </h2>
+
+        <dl class="detail-metadata">
+
+            <div>
+
+                <dt>Highest observed section share</dt>
+
+                <dd id="dashboard-section-strengths">{{ section_progress.strengths|join(", ") if section_progress.strengths else "—" }}</dd>
+
+            </div>
+
+            <div>
+
+                <dt>Lowest observed section share</dt>
+
+                <dd id="dashboard-section-weaknesses">{{ section_progress.weaknesses|join(", ") if section_progress.weaknesses else "—" }}</dd>
+
+            </div>
+
+        </dl>
+
+        <p class="muted detail-gap-note">
+
+            Relative strengths and weaknesses require at least three mocks,
+            use raw percentages of section maxima, and include ties.
+
         </p>
 
         <dl class="metric-grid">
 
             <div class="stat-card">
-                <dt>Mock tests</dt>
-                <dd>—</dd>
+
+                <dt>Total section deficit (marks)</dt>
+
+                <dd id="dashboard-section-total-deficit">{{ "—" if section_progress.total_section_deficit is none else "%.2f"|format(section_progress.total_section_deficit) }}</dd>
+
             </div>
 
             <div class="stat-card">
-                <dt>Best score</dt>
-                <dd>—</dd>
-            </div>
 
-            <div class="stat-card">
-                <dt>Recent average</dt>
-                <dd>—</dd>
-            </div>
+                <dt>Overall improvement needed (marks)</dt>
 
-            <div class="stat-card">
-                <dt>Target score</dt>
-                <dd>—</dd>
+                <dd id="dashboard-section-overall-improvement">{{ "—" if goal_progress.improvement_needed is none else "%.2f"|format(goal_progress.improvement_needed) }}</dd>
+
             </div>
 
         </dl>
 
+        <p class="muted detail-gap-note">
+
+            Section deficits are summed only where positive targets are available.
+            A surplus in another section can reduce the overall improvement needed,
+            and eligible samples may differ.
+
+        </p>
+
+        {% if section_progress.recent_count < window %}
+
+            <p id="dashboard-section-priorities-provisional"
+               class="muted detail-gap-note">
+
+                Ranked priorities require {{ window }} mocks.
+                Available deficits are provisional.
+
+            </p>
+
+        {% elif section_progress.total_section_deficit is none %}
+
+            <p id="dashboard-section-priorities-unavailable"
+               class="muted detail-gap-note">
+
+                No positive applicable section targets in the recent sample.
+
+            </p>
+
+        {% elif section_progress.priorities %}
+
+            <h3>Focus areas by missing marks</h3>
+
+            <ol id="dashboard-section-priority-list">
+
+                {% for code in section_progress.priorities %}
+
+                    {% set metrics = section_progress.sections[code] %}
+
+                    <li data-section-priority="{{ code }}">
+
+                        <strong>
+                            {{ code }} — {{ section_names[code] }}
+                        </strong>
+
+                        <p>
+
+                            {{ "%.2f"|format(metrics.deficit) }} marks
+                            ({{ "%.2f%%"|format(metrics.deficit_percent_maximum) }} of maximum)
+
+                        </p>
+
+                        <p class="muted">
+
+                            {{ metrics.recent_coverage.positive }} of
+                            {{ section_progress.recent_count }} positive-target mocks
+
+                        </p>
+
+                    </li>
+
+                {% endfor %}
+
+            </ol>
+
+        {% else %}
+
+            <p id="dashboard-section-priorities-met"
+               class="muted detail-gap-note">
+
+                No positive section deficits among eligible recent samples.
+
+            </p>
+
+        {% endif %}
+
     </section>
+
+</div>
+
+<section class="panel"
+         aria-labelledby="dashboard-context-heading">
+
+    <h2 id="dashboard-context-heading">
+        Recent change and consistency
+    </h2>
+
+    <dl class="metric-grid">
+
+        <div class="stat-card">
+            <dt>Previous {{ window }} mean</dt>
+            <dd id="dashboard-context-previous-mean">{% if recent_change.available %}{{ "%.2f"|format(recent_change.previous.mean) }}/{{ summary.maximum_marks }}{% else %}—{% endif %}</dd>
+        </div>
+
+        <div class="stat-card">
+            <dt>
+                Latest {{ window }} mean (complete block)
+            </dt>
+            <dd id="dashboard-context-recent-mean">{% if recent_change.available %}{{ "%.2f"|format(recent_change.recent.mean) }}/{{ summary.maximum_marks }}{% else %}—{% endif %}</dd>
+        </div>
+
+        <div class="stat-card">
+            <dt>Raw change (marks)</dt>
+            <dd id="dashboard-context-change">{% if recent_change.change is none %}—{% elif recent_change.change == 0 %}0.00{% else %}{{ "%+.2f"|format(recent_change.change) }}{% endif %}</dd>
+        </div>
+
+        <div class="stat-card">
+            <dt>Recent sample SD (marks)</dt>
+            <dd id="dashboard-context-sd">{{ "—" if variability.sample_sd is none else "%.2f"|format(variability.sample_sd) }}</dd>
+        </div>
+
+    </dl>
+
+    {% if recent_change.available %}
+
+        <p class="muted">
+            Previous {{ window }}:
+            {{ recent_change.previous.date_range[0] }} to
+            {{ recent_change.previous.date_range[1] }}.
+
+            Latest {{ window }}:
+            {{ recent_change.recent.date_range[0] }} to
+            {{ recent_change.recent.date_range[1] }}.
+        </p>
+
+    {% else %}
+
+        <p id="dashboard-context-change-unavailable"
+           class="muted">
+            Raw change requires {{ 2 * window }} mocks
+            in two complete, non-overlapping blocks.
+            {{ summary.count }} available.
+        </p>
+
+    {% endif %}
+
+    {% if variability.sample_sd is none %}
+
+        <p id="dashboard-context-sd-unavailable"
+           class="muted">
+            Consistency requires at least five recent mocks.
+        </p>
+
+    {% else %}
+
+        <p class="muted">
+            Consistency sample:
+            {{ variability.recent_count }} mocks,
+            {{ variability.recent_date_range[0] }} to
+            {{ variability.recent_date_range[1] }}.
+        </p>
+
+    {% endif %}
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Section consistency"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">Sample SD (marks)</th>
+                    <th scope="col">
+                        SD as % of section maximum
+                    </th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for code, metrics in variability.sections.items() %}
+
+                    <tr>
+                        <th scope="row">{{ code }}</th>
+
+                        <td id="dashboard-context-{{ code|lower }}-sd">{{ "—" if metrics.sample_sd is none else "%.2f"|format(metrics.sample_sd) }}</td>
+
+                        <td id="dashboard-context-{{ code|lower }}-sd-percent">{{ "—" if metrics.sd_percent_maximum is none else "%.2f%%"|format(metrics.sd_percent_maximum) }}</td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="muted detail-gap-note">
+        Raw change is not difficulty-adjusted.
+        Lower variability indicates more similar scores,
+        not necessarily better performance.
+        No validated good or bad SD threshold is assumed.
+    </p>
+
+</section>
+
+<section class="panel"
+         aria-labelledby="dashboard-mix-heading">
+
+    <h2 id="dashboard-mix-heading">Difficulty mix</h2>
+
+    <div class="table-scroll"
+         role="region"
+         aria-label="Difficulty composition"
+         tabindex="0">
+
+        <table class="history-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">Difficulty</th>
+
+                    <th scope="col">
+                        All history ({{ difficulty_mix.count }})
+                    </th>
+
+                    <th scope="col">
+                        Recent ({{ difficulty_mix.recent_count }})
+                    </th>
+
+                    {% if difficulty_mix.previous_mix is not none %}
+
+                        <th scope="col">
+                            Previous ({{ window }})
+                        </th>
+
+                    {% endif %}
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for level in difficulty_mix.history_mix %}
+
+                    <tr>
+                        <th scope="row">{{ level }}</th>
+
+                        <td id="dashboard-context-{{ level|lower }}-history">{{ difficulty_mix.history_mix[level] }}</td>
+
+                        <td id="dashboard-context-{{ level|lower }}-recent">{{ difficulty_mix.recent_mix[level] }}</td>
+
+                        {% if difficulty_mix.previous_mix is not none %}
+                            <td>
+                                {{ difficulty_mix.previous_mix[level] }}
+                            </td>
+                        {% endif %}
+
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% if difficulty_mix.mix_changed is sameas true %}
+
+        <p id="dashboard-context-mix-changed"
+           class="muted">
+            The difficulty mix changed between the two blocks.
+            Raw change may partly reflect mock selection.
+        </p>
+
+    {% elif difficulty_mix.mix_changed is sameas false %}
+
+        <p id="dashboard-context-mix-unchanged"
+           class="muted">
+            The difficulty counts are unchanged between the blocks.
+            This does not prove the tests are equivalent.
+        </p>
+
+    {% else %}
+
+        <p class="muted">
+            Two complete blocks are required
+            to compare difficulty mix.
+        </p>
+
+    {% endif %}
+
+    <p class="muted detail-gap-note">
+        Difficulty labels are subjective.
+        Detailed difficulty-matched comparisons
+        belong on Analytics.
+    </p>
+
+</section>
+
+<section class="panel"
+         aria-labelledby="dashboard-insights-heading">
+
+    <h2 id="dashboard-insights-heading">Insights</h2>
+
+    {% if dashboard_insights %}
+
+        <ul id="dashboard-insights">
+
+            {% for insight in dashboard_insights %}
+
+                <li data-insight-code="{{ insight.code }}">
+
+                    <p>{{ insight.message }}</p>
+
+                    {% if insight.count %}
+
+                        <p class="muted">
+                            {{ insight.count }}
+                            mock{% if insight.count != 1 %}s{% endif %} ·
+                            {{ insight.date_range[0] }} to
+                            {{ insight.date_range[1] }}
+                        </p>
+
+                    {% endif %}
+
+                    {% if insight.limitation %}
+
+                        <p class="muted">
+                            {{ insight.limitation }}
+                        </p>
+
+                    {% endif %}
+
+                </li>
+
+            {% endfor %}
+
+        </ul>
+
+    {% else %}
+
+        <p class="muted">
+            More mock results are needed
+            for useful observations.
+        </p>
+
+    {% endif %}
+
+    <p class="muted detail-gap-note">
+        Observations use saved scores and current applicable targets only.
+        They do not predict exam results or diagnose individual topics.
+    </p>
+
+</section>
+
+</div>
 
 {% endblock %}

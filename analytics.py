@@ -1977,6 +1977,136 @@ def generate_insights(mocks, goals, *, pattern, defaults, strategies):
 
     return result
 
+def generate_dashboard_insights(
+    mocks,
+    *,
+    pattern,
+    defaults,
+    strategies,
+    goal_progress,
+    section_progress
+):
+    """Select up to four observations using current applicable goals."""
+
+    raw = generate_insights(
+        mocks,
+        None,
+        pattern=pattern,
+        defaults=defaults,
+        strategies=strategies
+    )["details"]
+
+    if not goal_progress["recent_count"]:
+        return [
+            item for item in raw
+            if item["code"] == "no_data"
+        ]
+
+    count = goal_progress["recent_count"]
+    coverage = goal_progress["recent_coverage"]
+    window = defaults["window"]
+
+    items = []
+
+    def add(code, message, limitation=None):
+        items.append({
+            "code": code,
+            "message": message,
+            "count": count,
+            "date_range": goal_progress["recent_date_range"],
+            "limitation": limitation
+        })
+
+    if coverage["defined"] == 0:
+        add(
+            "no_goal",
+            "Set applicable section targets to measure progress."
+        )
+
+    elif coverage["positive"] == 0:
+        add(
+            "no_positive_goal",
+            "No positive applicable targets in the recent sample.",
+            "Zero targets are saved targets, not missing goals."
+        )
+
+    elif coverage["positive"] < count:
+        add(
+            "partial_goal_coverage",
+            f"Only {coverage['positive']} of {count} recent mocks have "
+            "positive applicable total targets.",
+            "Goal metrics exclude missing and zero targets "
+            "where required."
+        )
+
+    priorities = section_progress["priorities"]
+    metrics = section_progress["sections"]
+
+    if priorities:
+        largest = metrics[priorities[0]]["deficit"]
+
+        top = [
+            code for code in priorities
+            if metrics[code]["deficit"] == largest
+        ]
+
+        if goal_progress["improvement_needed"] == 0:
+            add(
+                "overall_section_shortfall",
+                "The eligible overall average meets the applicable total "
+                "targets, but positive section deficits remain.",
+                "Overall and section eligible samples may differ."
+            )
+
+        focus_codes = top if count >= window else [
+            code for code in SECTION_ORDER
+            if code in priorities
+        ]
+
+        focus = ", ".join(
+            f"{code}: {metrics[code]['deficit']:.2f} marks "
+            f"({metrics[code]['recent_coverage']['positive']}/{count} eligible)"
+            for code in focus_codes
+        )
+
+        add(
+            "section_priority" if count >= window
+            else "section_deficits",
+
+            (
+                "Largest average section deficits: "
+                if count >= window
+                else "Provisional section deficits: "
+            ) + focus + ".",
+
+            "Based on positive applicable current section targets, "
+            "not a diagnosis of specific skills."
+        )
+
+    elif section_progress["total_section_deficit"] is not None:
+        add(
+            "goals_met",
+            "No positive average section deficits "
+            "among eligible recent samples.",
+            "This does not mean that every mock or every section "
+            "met its target."
+        )
+
+    # Retain existing raw-score observations.
+    # Do not reuse single-goal or matched interpretations
+    # on the combined Dashboard.
+    for code in (
+        "raw_change",
+        "weak_section_review",
+        "variation"
+    ):
+        items.extend(
+            item for item in raw
+            if item["code"] == code
+        )
+
+    return items[:4]
+
 def compare_mocks(mocks, goals, *, pattern):
     """Compare exactly two compatible results in chronological order."""
 

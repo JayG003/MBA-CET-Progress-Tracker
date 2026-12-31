@@ -3,6 +3,7 @@ import json
 import shutil
 import sqlite3
 import tempfile
+import re
 
 from flask import Flask
 from app import create_app
@@ -11734,6 +11735,1927 @@ class TestRoutes(unittest.TestCase):
             )
 
         self.assertEqual(self.db_path.read_bytes(), before)
+
+    def assert_dashboard_overview(self, expected, **query):
+        response = self.client.get(
+            "/",
+            query_string=query
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        html = response.get_data(as_text=True)
+
+        for field, value in expected.items():
+            with self.subTest(field=field):
+                self.assertIn(
+                    f'id="dashboard-{field}">{value}</dd>',
+                    html
+                )
+
+        return html
+
+    def test_dashboard_overview_empty(self):
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_overview({
+            "recent-mean": "—",
+            "best": "—",
+            "count": "0",
+            "general-target": "Not set",
+            "latest": "—"
+        })
+
+        self.assertIn('id="dashboard-empty"', html)
+        self.assertIn('id="dashboard-add"', html)
+        self.assertIn('id="dashboard-goals"', html)
+        self.assertNotIn(
+            'id="dashboard-provisional"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_overview_general_reference_independent(self):
+
+        self.seed_goal_profile(
+            "Easy",
+            (55, 10, 35, 35)
+        )
+
+        self.assert_dashboard_overview({
+            "general-target": "Not set",
+            "count": "0",
+            "recent-mean": "—"
+        })
+
+        self.seed_goal_profile(
+            "General",
+            (0, 0, 0, 0)
+        )
+
+        self.assert_dashboard_overview({
+            "general-target": "0/150",
+            "count": "0",
+            "recent-mean": "—"
+        })
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        self.assert_dashboard_overview({
+            "general-target": "116/150",
+            "count": "0",
+            "recent-mean": "—"
+        })
+
+        self.assertEqual(
+            len(self.profile_goal_versions("General")),
+            2
+        )
+
+    def test_dashboard_overview_combines_all_mock_results(self):
+
+        self.seed_history_mock(
+            "Easy mock",
+            test_date="2026-12-01",
+            institute="Institute A",
+            difficulty="Easy",
+            marks=(50, 9, 34, 35)
+        )
+
+        self.seed_history_mock(
+            "Hard mock",
+            test_date="2026-12-02",
+            institute="Institute B",
+            difficulty="Hard",
+            marks=(42, 8, 27, 28)
+        )
+
+        self.seed_history_mock(
+            "Zero mock",
+            test_date="2026-12-03",
+            institute="Institute B",
+            difficulty="Medium",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (50, 10, 35, 35)
+        )
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_overview({
+            "recent-mean": "77.67/150",
+            "best": "128/150",
+            "count": "3",
+            "general-target": "130/150",
+            "latest": "0/150"
+        })
+
+        self.assertIn(
+            "Latest 3 of 3 mocks",
+            html
+        )
+
+        self.assertIn(
+            "2026-12-01 to 2026-12-03",
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-provisional"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-empty"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_overview_latest_five_and_chronology(self):
+
+        for name, day, marks in (
+            (
+                "Later",
+                "2026-12-05",
+                (44, 8, 27, 31)
+            ),
+            (
+                "Earliest best",
+                "2026-12-01",
+                (60, 10, 40, 40)
+            ),
+            (
+                "Second",
+                "2026-12-02",
+                (35, 5, 20, 20)
+            ),
+            (
+                "Third",
+                "2026-12-03",
+                (40, 8, 25, 27)
+            ),
+            (
+                "Fourth",
+                "2026-12-04",
+                (48, 8, 32, 32)
+            ),
+            (
+                "Latest zero",
+                "2026-12-05",
+                (0, 0, 0, 0)
+            )
+        ):
+            self.seed_history_mock(
+                name,
+                test_date=day,
+                marks=marks
+            )
+
+        html = self.assert_dashboard_overview({
+            "recent-mean": "82.00/150",
+            "best": "150/150",
+            "count": "6",
+            "general-target": "Not set",
+            "latest": "0/150"
+        })
+
+        self.assertIn(
+            "Latest 5 of 6 mocks",
+            html
+        )
+
+        self.assertIn(
+            "2026-12-02 to 2026-12-05",
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-provisional"',
+            html
+        )
+
+    def test_dashboard_overview_recalculates_after_mock_changes(self):
+
+        first = self.seed_history_mock(
+            "First",
+            test_date="2026-12-01"
+        )
+
+        second = self.seed_history_mock(
+            "Second",
+            test_date="2026-12-02",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.assert_dashboard_overview({
+            "recent-mean": "57.50/150",
+            "best": "115/150",
+            "count": "2",
+            "latest": "0/150"
+        })
+
+        response = self.client.post(
+            f"/mocks/{second}/edit",
+            data=self.edit_post_data(
+                second,
+                qa_marks="20"
+            )
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        self.assert_dashboard_overview({
+            "recent-mean": "67.50/150",
+            "best": "115/150",
+            "count": "2",
+            "latest": "20/150"
+        })
+
+        response = self.client.post(
+            f"/mocks/{first}/delete",
+            data=self.delete_post_data(first)
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        self.assert_dashboard_overview({
+            "recent-mean": "20.00/150",
+            "best": "20/150",
+            "count": "1",
+            "general-target": "116/150",
+            "latest": "20/150"
+        })
+
+    def test_dashboard_overview_ignores_unapproved_filters(self):
+
+        self.seed_history_mock(
+            "First",
+            difficulty="Easy"
+        )
+
+        self.seed_history_mock(
+            "Second",
+            difficulty="Hard",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        before = self.db_path.read_bytes()
+
+        self.assert_dashboard_overview(
+            {
+                "recent-mean": "57.50/150",
+                "best": "115/150",
+                "count": "2",
+                "general-target": "116/150",
+                "latest": "0/150"
+            },
+            difficulty="Hard",
+            profile="Hard",
+            recent="1",
+            q="Nonexistent",
+            goal_id="999"
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_overview_handles_loading_failure(self):
+
+        before = self.db_path.read_bytes()
+
+        for symbol, error in (
+            (
+                "app.list_mocks",
+                sqlite3.OperationalError("read failure")
+            ),
+            (
+                "app.get_current_goals",
+                sqlite3.OperationalError("goal failure")
+            ),
+            (
+                "app.overall_summary",
+                ValueError("calculation failure")
+            )
+        ):
+            with self.subTest(symbol=symbol):
+
+                with patch(
+                    symbol,
+                    side_effect=error,
+                    create=True
+                ):
+                    response = self.client.get("/")
+
+                self.assertEqual(
+                    response.status_code,
+                    503
+                )
+
+                self.assertIn(
+                    "Unable to load dashboard. Please try again.",
+                    response.get_data(as_text=True)
+                )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def assert_dashboard_goal_progress(self, expected):
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+
+        html = response.get_data(as_text=True)
+
+        for field, value in expected.items():
+
+            with self.subTest(field=field):
+
+                self.assertRegex(
+                    html,
+                    r'id="dashboard-goal-' + field
+                    + r'">' + re.escape(value)
+                    + r'</(?:dd|td)>'
+                )
+
+        return html
+
+    def test_dashboard_goal_progress_empty(self):
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "—",
+            "target": "—",
+            "observed": "—",
+            "gap": "—",
+            "improvement": "—",
+            "hits": "—",
+            "hit-rate": "—",
+            "recent-defined": "0",
+            "history-positive": "0"
+        })
+
+        self.assertNotIn(
+            'id="dashboard-goal-bar"',
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-goal-empty"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_goal_progress_no_goals(self):
+
+        self.seed_history_mock("No goal")
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "—",
+            "target": "—",
+            "observed": "—",
+            "gap": "—",
+            "improvement": "—",
+            "hits": "—",
+            "hit-rate": "—",
+            "recent-missing": "1",
+            "recent-positive": "0",
+            "recent-zero": "0",
+            "recent-fallback": "0"
+        })
+
+        self.assertNotIn(
+            'id="dashboard-goal-bar"',
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-goal-unavailable"',
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-recent-mean">115.00/150</dd>',
+            html
+        )
+
+    def test_dashboard_goal_progress_mixed_difficulties(self):
+
+        for name, difficulty, marks in (
+            ("Easy result", "Easy", (50, 9, 34, 35)),
+            ("Hard result", "Hard", (42, 8, 27, 28)),
+            ("Zero result", "Medium", (0, 0, 0, 0))
+        ):
+
+            self.seed_history_mock(
+                name,
+                difficulty=difficulty,
+                marks=marks
+            )
+
+        for profile, targets in (
+            ("General", (50, 10, 35, 35)),
+            ("Easy", (55, 10, 35, 35)),
+            ("Hard", (42, 7, 26, 27)),
+            ("Medium", (45, 8, 30, 32))
+        ):
+
+            self.seed_goal_profile(profile, targets)
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "66.19%",
+            "target": "117.33/150",
+            "observed": "77.67/150",
+            "gap": "-39.67",
+            "improvement": "39.67",
+            "hits": "1 of 3",
+            "hit-rate": "—",
+            "recent-defined": "3",
+            "recent-positive": "3",
+            "recent-zero": "0",
+            "recent-missing": "0",
+            "recent-fallback": "0"
+        })
+
+        self.assertIn(
+            'id="dashboard-goal-bar"',
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-general-target">130/150</dd>',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_goal_progress_partial_coverage(self):
+
+        self.seed_history_mock(
+            "Positive",
+            difficulty="Easy",
+            marks=(50, 9, 34, 35)
+        )
+
+        self.seed_history_mock(
+            "Zero target",
+            difficulty="Hard",
+            marks=(42, 8, 27, 28)
+        )
+
+        self.seed_history_mock(
+            "Missing target",
+            difficulty="Medium",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "Easy",
+            (55, 10, 35, 35)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (0, 0, 0, 0)
+        )
+
+        self.assert_dashboard_goal_progress({
+            "attainment": "94.81%",
+            "target": "67.50/150",
+            "observed": "116.50/150",
+            "gap": "+49.00",
+            "improvement": "7.00",
+            "hits": "0 of 1",
+            "hit-rate": "—",
+            "recent-defined": "2",
+            "recent-positive": "1",
+            "recent-zero": "1",
+            "recent-missing": "1",
+            "recent-fallback": "0"
+        })
+
+    def test_dashboard_goal_progress_zero_targets(self):
+
+        self.seed_history_mock(
+            "Zero goal",
+            difficulty="Hard"
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (0, 0, 0, 0)
+        )
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "—",
+            "target": "0.00/150",
+            "observed": "115.00/150",
+            "gap": "+115.00",
+            "improvement": "—",
+            "hits": "—",
+            "hit-rate": "—",
+            "recent-defined": "1",
+            "recent-positive": "0",
+            "recent-zero": "1",
+            "recent-fallback": "0"
+        })
+
+        self.assertNotIn(
+            'id="dashboard-goal-bar"',
+            html
+        )
+
+    def test_dashboard_goal_progress_fallback_and_current_versions(self):
+
+        self.seed_history_mock(
+            "Easy",
+            difficulty="Easy",
+            marks=(50, 9, 34, 35)
+        )
+
+        self.seed_history_mock(
+            "Hard",
+            difficulty="Hard",
+            marks=(42, 8, 27, 28)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "107.87%",
+            "target": "108.00/150",
+            "gap": "+8.50",
+            "improvement": "0.00",
+            "hits": "2 of 2",
+            "recent-fallback": "1"
+        })
+
+        self.assertRegex(
+            html,
+            r'<progress id="dashboard-goal-bar"[^>]*value="100"[^>]*>'
+        )
+
+        self.seed_goal_profile(
+            "Easy",
+            (55, 10, 35, 35)
+        )
+
+        html = self.assert_dashboard_goal_progress({
+            "attainment": "99.15%",
+            "target": "117.50/150",
+            "gap": "-1.00",
+            "improvement": "1.00",
+            "hits": "1 of 2",
+            "recent-fallback": "0"
+        })
+
+        self.assertIn(
+            'id="dashboard-recent-mean">116.50/150</dd>',
+            html
+        )
+
+    def test_dashboard_goal_progress_recent_window_and_history_rate(self):
+
+        self.seed_goal_profile(
+            "General",
+            (40, 7, 26, 27)
+        )
+
+        for number, marks in enumerate((
+            (60, 10, 40, 40),
+            (35, 5, 20, 20),
+            (40, 8, 25, 27),
+            (48, 8, 32, 32),
+            (40, 8, 25, 27),
+            (0, 0, 0, 0)
+        ), start=1):
+
+            self.seed_history_mock(
+                f"Mock {number}",
+                test_date=f"2026-12-0{number}",
+                marks=marks
+            )
+
+        self.assert_dashboard_goal_progress({
+            "attainment": "80.00%",
+            "target": "100.00/150",
+            "observed": "80.00/150",
+            "gap": "-20.00",
+            "improvement": "20.00",
+            "hits": "4 of 6",
+            "hit-rate": "66.67%",
+            "recent-positive": "5",
+            "history-positive": "6",
+            "recent-fallback": "5",
+            "history-fallback": "6"
+        })
+
+    def test_dashboard_goal_progress_hit_rate_requires_eligible_sample(self):
+
+        self.seed_goal_profile(
+            "Easy",
+            (40, 7, 26, 27)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (0, 0, 0, 0)
+        )
+
+        for number in range(6):
+
+            self.seed_history_mock(
+                f"Mock {number}",
+                difficulty="Easy" if number < 4 else "Hard"
+            )
+
+        self.assert_dashboard_goal_progress({
+            "hits": "4 of 4",
+            "hit-rate": "—",
+            "history-positive": "4",
+            "history-zero": "2",
+            "recent-positive": "3",
+            "recent-zero": "2"
+        })
+
+        self.seed_history_mock(
+            "Fifth eligible",
+            difficulty="Easy"
+        )
+
+        self.assert_dashboard_goal_progress({
+            "hits": "5 of 5",
+            "hit-rate": "100.00%",
+            "history-positive": "5"
+        })
+
+    def test_dashboard_goal_progress_calculation_failure(self):
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "app.combined_goal_summary",
+            side_effect=ValueError("goal calculation failure"),
+            create=True
+        ):
+
+            response = self.client.get("/")
+
+        self.assertEqual(
+            response.status_code,
+            503
+        )
+
+        self.assertIn(
+            "Unable to load dashboard. Please try again.",
+            response.get_data(as_text=True)
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def dashboard_chart_data(self, **query):
+
+        response = self.client.get(
+            "/",
+            query_string=query
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        html = response.get_data(as_text=True)
+
+        match = re.search(
+            r'<script id="dashboard-chart-data" type="application/json">(.*?)</script>',
+            html,
+            re.DOTALL
+        )
+
+        self.assertIsNotNone(match)
+
+        return json.loads(match.group(1)), html
+
+    def test_dashboard_chart_empty(self):
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+
+        html = response.get_data(as_text=True)
+
+        self.assertIn(
+            'id="dashboard-chart-empty"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-score-chart"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-chart-data"',
+            html
+        )
+
+        self.assertNotIn(
+            '/static/vendor/chart.umd.min.js',
+            html
+        )
+
+    def test_dashboard_chart_chronological_scores_and_profiles(self):
+
+        later = self.seed_history_mock(
+            "Hard",
+            test_date="2026-12-02",
+            institute="B",
+            difficulty="Hard",
+            marks=(42, 8, 27, 28)
+        )
+
+        first = self.seed_history_mock(
+            "Easy",
+            test_date="2026-12-01",
+            institute="A",
+            difficulty="Easy",
+            marks=(50, 9, 34, 35)
+        )
+
+        zero = self.seed_history_mock(
+            "Zero",
+            test_date="2026-12-02",
+            institute="A",
+            difficulty="Medium",
+            marks=(0, 0, 0, 0)
+        )
+
+        for scope, targets in (
+            ("General", (50, 10, 35, 35)),
+            ("Easy", (55, 10, 35, 35)),
+            ("Hard", (42, 7, 26, 27)),
+            ("Medium", (45, 8, 30, 32))
+        ):
+
+            self.seed_goal_profile(scope, targets)
+
+        before = self.db_path.read_bytes()
+
+        data, html = self.dashboard_chart_data()
+
+        rows = data["rows"]
+
+        self.assertEqual(data["maximum_marks"], 150)
+        self.assertEqual(data["window"], 5)
+        self.assertEqual(data["general_target"], 130)
+
+        self.assertEqual(
+            [r["id"] for r in rows],
+            [first, later, zero]
+        )
+
+        self.assertEqual(
+            [r["total"] for r in rows],
+            [128, 105, 0]
+        )
+
+        self.assertEqual(
+            [r["difficulty"] for r in rows],
+            ["Easy", "Hard", "Medium"]
+        )
+
+        self.assertEqual(
+            [r["institute"] for r in rows],
+            ["A", "B", "A"]
+        )
+
+        self.assertEqual(
+            [r["name"] for r in rows],
+            ["Easy", "Hard", "Zero"]
+        )
+
+        self.assertEqual(
+            [r["date"] for r in rows],
+            ["2026-12-01", "2026-12-02", "2026-12-02"]
+        )
+
+        self.assertEqual(
+            [r["target"] for r in rows],
+            [135, 102, 115]
+        )
+
+        self.assertEqual(
+            [r["scope"] for r in rows],
+            ["Easy", "Hard", "Medium"]
+        )
+
+        self.assertAlmostEqual(
+            rows[2]["mean"],
+            233 / 3
+        )
+
+        for row in rows:
+
+            self.assertIn(
+                f'data-chart-mock-id="{row["id"]}"',
+                html
+            )
+
+        self.assertIn(
+            'id="dashboard-chart-table"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_chart_trailing_window(self):
+
+        for i, marks in enumerate((
+            (60, 10, 40, 40),
+            (35, 5, 20, 20),
+            (40, 8, 25, 27),
+            (48, 8, 32, 32),
+            (44, 8, 27, 31),
+            (0, 0, 0, 0)
+        ), start=1):
+
+            self.seed_history_mock(
+                f"Mock {i}",
+                test_date=f"2026-12-0{i}",
+                marks=marks
+            )
+
+        data, _ = self.dashboard_chart_data()
+
+        rows = data["rows"]
+
+        self.assertEqual(
+            [r["mean"] for r in rows],
+            [150, 115, 110, 112.5, 112, 82]
+        )
+
+        self.assertEqual(
+            [r["count"] for r in rows],
+            [1, 2, 3, 4, 5, 5]
+        )
+
+        self.assertEqual(
+            [r["provisional"] for r in rows],
+            [True, True, True, True, False, False]
+        )
+
+    def test_dashboard_chart_missing_zero_and_fallback_goals(self):
+
+        for difficulty in ("Easy", "Medium", "Hard"):
+
+            self.seed_history_mock(
+                difficulty,
+                difficulty=difficulty
+            )
+
+        self.seed_goal_profile(
+            "Easy",
+            (0, 0, 0, 0)
+        )
+
+        data, _ = self.dashboard_chart_data()
+
+        self.assertIsNone(data["general_target"])
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [0, None, None]
+        )
+
+        self.assertEqual(
+            [r["scope"] for r in data["rows"]],
+            ["Easy", None, None]
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        data, _ = self.dashboard_chart_data()
+
+        self.assertEqual(
+            data["general_target"],
+            116
+        )
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [0, 116, 100]
+        )
+
+        self.assertEqual(
+            [r["scope"] for r in data["rows"]],
+            ["Easy", "General fallback", "Hard"]
+        )
+
+    def test_dashboard_chart_recalculates_after_changes(self):
+
+        first = self.seed_history_mock(
+            "First",
+            test_date="2026-12-01",
+            difficulty="Easy"
+        )
+
+        second = self.seed_history_mock(
+            "Second",
+            test_date="2026-12-02",
+            difficulty="Hard",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        data, _ = self.dashboard_chart_data()
+
+        self.assertEqual(
+            [r["mean"] for r in data["rows"]],
+            [115, 57.5]
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        response = self.client.post(
+            f"/mocks/{second}/edit",
+            data=self.edit_post_data(
+                second,
+                qa_marks="20"
+            )
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        data, _ = self.dashboard_chart_data()
+
+        self.assertEqual(
+            [r["target"] for r in data["rows"]],
+            [116, 100]
+        )
+
+        self.assertEqual(
+            [r["mean"] for r in data["rows"]],
+            [115, 67.5]
+        )
+
+        response = self.client.post(
+            f"/mocks/{first}/delete",
+            data=self.delete_post_data(first)
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        data, _ = self.dashboard_chart_data()
+
+        self.assertEqual(
+            [r["id"] for r in data["rows"]],
+            [second]
+        )
+
+        self.assertEqual(
+            data["rows"][0]["mean"],
+            20
+        )
+
+    def test_dashboard_chart_serializes_user_text_safely(self):
+
+        name = "</script><script>alert(1)</script>"
+        institute = "Institute <A> & B"
+
+        self.seed_history_mock(
+            name,
+            institute=institute,
+            notes="private note"
+        )
+
+        data, html = self.dashboard_chart_data()
+
+        self.assertEqual(
+            data["rows"][0]["name"],
+            name
+        )
+
+        self.assertEqual(
+            data["rows"][0]["institute"],
+            institute
+        )
+
+        self.assertNotIn(name, html)
+
+        self.assertNotIn(
+            "private note",
+            json.dumps(data)
+        )
+
+        self.assertIn(
+            "&lt;/script&gt;",
+            html
+        )
+
+    def test_dashboard_chart_local_scripts_and_query_isolation(self):
+
+        self.seed_history_mock(
+            "Example",
+            difficulty="Easy"
+        )
+
+        self.seed_history_mock(
+            "Other",
+            difficulty="Hard",
+            marks=(0, 0, 0, 0)
+        )
+
+        data, html = self.dashboard_chart_data()
+
+        scripts = [
+            "/static/vendor/chart.umd.min.js",
+            "/static/js/charts.js",
+            "/static/js/dashboard_chart.js"
+        ]
+
+        for src in scripts:
+
+            self.assertEqual(
+                html.count(f'src="{src}"'),
+                1
+            )
+
+        self.assertEqual(
+            [html.index(src) for src in scripts],
+            sorted(html.index(src) for src in scripts)
+        )
+
+        filtered, _ = self.dashboard_chart_data(
+            difficulty="Hard",
+            recent="1",
+            q="Other",
+            goal_id="999"
+        )
+
+        self.assertEqual(filtered, data)
+
+    def test_dashboard_chart_calculation_failure(self):
+
+        self.seed_history_mock("Failure sample")
+
+        expected = self.db_path.read_bytes()
+
+        for symbol in (
+            "app.moving_average",
+            "app.evaluate_mock_goal"
+        ):
+
+            with self.subTest(symbol=symbol):
+
+                with patch(
+                    symbol,
+                    side_effect=ValueError("chart failure"),
+                    create=True
+                ):
+
+                    response = self.client.get("/")
+
+                self.assertEqual(
+                    response.status_code,
+                    503
+                )
+
+                self.assertIn(
+                    "Unable to load dashboard. Please try again.",
+                    response.get_data(as_text=True)
+                )
+
+                self.assertEqual(
+                    self.db_path.read_bytes(),
+                    expected
+                )
+
+    def assert_dashboard_sections(self, expected):
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+
+        html = response.get_data(as_text=True)
+
+        for field, value in expected.items():
+
+            with self.subTest(field=field):
+
+                self.assertRegex(
+                    html,
+                    r'id="dashboard-section-' + field
+                    + r'">' + re.escape(value)
+                    + r'</(?:dd|span|strong)>'
+                )
+
+        return html
+
+    def test_dashboard_sections_empty(self):
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_sections({
+            "lr-mean": "—",
+            "ar-mean": "—",
+            "qa-mean": "—",
+            "varc-mean": "—",
+            "lr-target": "—",
+            "lr-attainment": "—",
+            "lr-deficit": "—",
+            "lr-positive": "0",
+            "total-deficit": "—"
+        })
+
+        self.assertIn(
+            'id="dashboard-section-empty"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-lr-bar"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-lr-marker"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-priority-list"',
+            html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_sections_no_goals_and_sample_gates(self):
+
+        self.seed_history_mock(
+            "First",
+            marks=(30, 5, 20, 20)
+        )
+
+        html = self.assert_dashboard_sections({
+            "lr-mean": "30.00/60",
+            "ar-mean": "5.00/10",
+            "qa-mean": "20.00/40",
+            "varc-mean": "20.00/40",
+            "lr-percent": "50.00%",
+            "lr-target": "—",
+            "lr-missing": "1",
+            "strengths": "—",
+            "weaknesses": "—",
+            "total-deficit": "—"
+        })
+
+        self.assertIn(
+            'id="dashboard-section-provisional"',
+            html
+        )
+
+        self.assertIn(
+            'id="dashboard-section-lr-bar"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-lr-marker"',
+            html
+        )
+
+        for name in ("Second", "Third"):
+
+            self.seed_history_mock(
+                name,
+                marks=(30, 5, 20, 20)
+            )
+
+        html = self.assert_dashboard_sections({
+            "strengths": "LR, AR, QA, VARC",
+            "weaknesses": "LR, AR, QA, VARC"
+        })
+
+        self.assertNotIn(
+            'id="dashboard-section-priority-list"',
+            html
+        )
+
+    def test_dashboard_sections_mixed_recent_window(self):
+
+        for i, (difficulty, marks) in enumerate((
+            ("Easy", (60, 10, 40, 40)),
+            ("Medium", (35, 5, 20, 20)),
+            ("Hard", (40, 8, 25, 27)),
+            ("Easy", (48, 8, 32, 32)),
+            ("Medium", (44, 8, 27, 31)),
+            ("Hard", (0, 0, 0, 0))
+        ), start=1):
+
+            self.seed_history_mock(
+                f"Mock {i}",
+                test_date=f"2026-12-0{i}",
+                difficulty=difficulty,
+                marks=marks
+            )
+
+        for scope, targets in (
+            ("General", (45, 8, 31, 32)),
+            ("Easy", (55, 10, 35, 35)),
+            ("Hard", (42, 7, 26, 27))
+        ):
+
+            self.seed_goal_profile(scope, targets)
+
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_sections({
+            "lr-mean": "33.40/60",
+            "ar-mean": "5.80/10",
+            "qa-mean": "20.80/40",
+            "varc-mean": "22.00/40",
+            "lr-percent": "55.67%",
+            "ar-percent": "58.00%",
+            "qa-percent": "52.00%",
+            "varc-percent": "55.00%",
+            "lr-target": "45.80/60",
+            "ar-target": "8.00/10",
+            "qa-target": "29.80/40",
+            "varc-target": "30.60/40",
+            "lr-deficit": "12.40",
+            "ar-deficit": "2.20",
+            "qa-deficit": "9.00",
+            "varc-deficit": "8.60",
+            "lr-attainment": "72.93%",
+            "lr-positive": "5",
+            "lr-fallback": "2",
+            "strengths": "AR",
+            "weaknesses": "QA",
+            "total-deficit": "32.20"
+        })
+
+        self.assertIn(
+            "Latest 5 of 6 mocks",
+            html
+        )
+
+        self.assertIn(
+            "2026-12-02 to 2026-12-06",
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-provisional"',
+            html
+        )
+
+        self.assertEqual(
+            re.findall(
+                r'data-section-priority="([^"]+)"',
+                html
+            ),
+            ["LR", "QA", "VARC", "AR"]
+        )
+
+        self.assertRegex(
+            html,
+            r'<progress id="dashboard-section-lr-bar"[^>]*value="33.4"[^>]*max="60"'
+        )
+
+        self.assertRegex(
+            html,
+            r'id="dashboard-section-lr-marker"[^>]*--goal-mark: 45.8; --section-max: 60;'
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def test_dashboard_sections_partial_coverage(self):
+
+        self.seed_history_mock(
+            "Easy result",
+            difficulty="Easy",
+            marks=(50, 9, 34, 35)
+        )
+
+        self.seed_history_mock(
+            "Hard result",
+            difficulty="Hard",
+            marks=(42, 8, 27, 28)
+        )
+
+        self.seed_history_mock(
+            "Medium zero",
+            difficulty="Medium",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "Easy",
+            (55, 0, 35, 35)
+        )
+
+        self.seed_goal_profile(
+            "Medium",
+            (0, 8, 0, 32)
+        )
+
+        html = self.assert_dashboard_sections({
+            "lr-mean": "30.67/60",
+            "lr-target": "27.50/60",
+            "lr-observed": "25.00/60",
+            "lr-gap": "-2.50",
+            "lr-attainment": "90.91%",
+            "lr-deficit": "5.00",
+            "lr-defined": "2",
+            "lr-positive": "1",
+            "lr-zero": "1",
+            "lr-missing": "1",
+            "ar-target": "4.00/10",
+            "ar-attainment": "0.00%",
+            "ar-deficit": "8.00",
+            "qa-deficit": "1.00",
+            "varc-deficit": "16.00",
+            "total-deficit": "30.00"
+        })
+
+        self.assertIn(
+            'id="dashboard-section-priorities-provisional"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-priority-list"',
+            html
+        )
+
+    def test_dashboard_sections_explicit_zero_targets(self):
+
+        self.seed_history_mock(
+            "Hard zero target",
+            difficulty="Hard",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.seed_goal_profile(
+            "Hard",
+            (0, 0, 0, 0)
+        )
+
+        html = self.assert_dashboard_sections({
+            "lr-mean": "0.00/60",
+            "lr-percent": "0.00%",
+            "lr-target": "0.00/60",
+            "lr-attainment": "—",
+            "lr-deficit": "—",
+            "lr-zero": "1",
+            "lr-positive": "0",
+            "lr-fallback": "0",
+            "total-deficit": "—"
+        })
+
+        self.assertIn(
+            'id="dashboard-section-lr-marker"',
+            html
+        )
+
+        self.assertRegex(
+            html,
+            r'id="dashboard-section-lr-marker"[^>]*--goal-mark: 0; --section-max: 60;'
+        )
+
+    def test_dashboard_sections_total_deficit_is_not_overall_gap(self):
+
+        for i in range(5):
+
+            self.seed_history_mock(
+                f"Surplus {i}",
+                marks=(50, 8, 25, 35)
+            )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 30, 32)
+        )
+
+        html = self.assert_dashboard_sections({
+            "lr-attainment": "111.11%",
+            "lr-deficit": "0.00",
+            "ar-deficit": "0.00",
+            "qa-deficit": "5.00",
+            "varc-deficit": "0.00",
+            "total-deficit": "5.00",
+            "overall-improvement": "0.00",
+            "strengths": "VARC",
+            "weaknesses": "QA"
+        })
+
+        self.assertEqual(
+            re.findall(
+                r'data-section-priority="([^"]+)"',
+                html
+            ),
+            ["QA"]
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 25, 32)
+        )
+
+        html = self.assert_dashboard_sections({
+            "total-deficit": "0.00",
+            "overall-improvement": "0.00"
+        })
+
+        self.assertIn(
+            'id="dashboard-section-priorities-met"',
+            html
+        )
+
+        self.assertNotIn(
+            'id="dashboard-section-priority-list"',
+            html
+        )
+
+    def test_dashboard_sections_priority_ties(self):
+
+        for i in range(5):
+
+            self.seed_history_mock(
+                f"Tie {i}",
+                marks=(40, 5, 25, 30)
+            )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 10, 30, 35)
+        )
+
+        html = self.assert_dashboard_sections({
+            "lr-deficit": "5.00",
+            "ar-deficit": "5.00",
+            "qa-deficit": "5.00",
+            "varc-deficit": "5.00",
+            "total-deficit": "20.00"
+        })
+
+        self.assertEqual(
+            re.findall(
+                r'data-section-priority="([^"]+)"',
+                html
+            ),
+            ["LR", "AR", "QA", "VARC"]
+        )
+
+    def test_dashboard_sections_recalculate_after_changes(self):
+
+        first = self.seed_history_mock(
+            "First",
+            difficulty="Easy",
+            test_date="2026-12-01"
+        )
+
+        second = self.seed_history_mock(
+            "Second",
+            difficulty="Hard",
+            test_date="2026-12-02",
+            marks=(0, 0, 0, 0)
+        )
+
+        self.seed_goal_profile(
+            "General",
+            (45, 8, 31, 32)
+        )
+
+        self.assert_dashboard_sections({
+            "qa-mean": "15.00/40",
+            "qa-target": "31.00/40",
+            "qa-deficit": "16.00"
+        })
+
+        self.seed_goal_profile(
+            "Hard",
+            (40, 7, 26, 27)
+        )
+
+        response = self.client.post(
+            f"/mocks/{second}/edit",
+            data=self.edit_post_data(
+                second,
+                qa_marks="20"
+            )
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        self.assert_dashboard_sections({
+            "qa-mean": "25.00/40",
+            "qa-target": "28.50/40",
+            "qa-deficit": "3.50"
+        })
+
+        response = self.client.post(
+            f"/mocks/{first}/delete",
+            data=self.delete_post_data(first)
+        )
+
+        self.assertEqual(response.status_code, 303)
+
+        self.assert_dashboard_sections({
+            "qa-mean": "20.00/40",
+            "qa-target": "26.00/40",
+            "qa-deficit": "6.00"
+        })
+
+    def test_dashboard_sections_calculation_failure(self):
+
+        self.seed_history_mock("Failure sample")
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "app.combined_section_summary",
+            side_effect=ValueError("section calculation failure"),
+            create=True
+        ):
+
+            response = self.client.get("/")
+
+        self.assertEqual(
+            response.status_code,
+            503
+        )
+
+        self.assertIn(
+            "Unable to load dashboard. Please try again.",
+            response.get_data(as_text=True)
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(),
+            before
+        )
+
+    def assert_dashboard_context(self, expected):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+
+        for field, value in expected.items():
+            with self.subTest(field=field):
+                self.assertRegex(
+                    html,
+                    r'id="dashboard-context-' + field
+                    + r'">' + re.escape(value)
+                    + r'</(?:dd|td|span)>'
+                )
+
+        return html
+
+    def seed_dashboard_context(self, count=10):
+        samples = (
+            ("Easy", (60, 10, 40, 40)),
+            ("Medium", (35, 5, 20, 20)),
+            ("Hard", (40, 8, 25, 27)),
+            ("Easy", (48, 8, 32, 32)),
+            ("Medium", (44, 8, 27, 31)),
+            ("Hard", (0, 0, 0, 0)),
+            ("Easy", (52, 9, 34, 35)),
+            ("Hard", (35, 7, 23, 25)),
+            ("Easy", (50, 9, 33, 33)),
+            ("Medium", (46, 8, 30, 31))
+        )
+
+        for i, (difficulty, marks) in enumerate(
+            samples[:count], 1
+        ):
+            self.seed_history_mock(
+                f"Context Mock {i}",
+                test_date=f"2026-12-{i:02d}",
+                institute=(
+                    "Institute A" if i % 2
+                    else "Institute B"
+                ),
+                difficulty=difficulty,
+                marks=marks
+            )
+
+    def test_dashboard_context_empty(self):
+        html = self.assert_dashboard_context({
+            "previous-mean": "—",
+            "recent-mean": "—",
+            "change": "—",
+            "sd": "—",
+            "easy-history": "0",
+            "easy-recent": "0"
+        })
+
+        self.assertIn(
+            'data-insight-code="no_data"', html
+        )
+        self.assertIn(
+            'id="dashboard-context-change-unavailable"', html
+        )
+        self.assertIn(
+            'id="dashboard-context-sd-unavailable"', html
+        )
+
+    def test_dashboard_context_four_mock_gate(self):
+        self.seed_dashboard_context(4)
+
+        self.assert_dashboard_context({
+            "change": "—",
+            "sd": "—",
+            "lr-sd": "—",
+            "easy-history": "2",
+            "medium-recent": "1",
+            "hard-recent": "1"
+        })
+
+    def test_dashboard_context_five_mock_consistency(self):
+        from statistics import stdev
+
+        self.seed_dashboard_context(5)
+
+        html = self.assert_dashboard_context({
+            "change": "—",
+            "sd": (
+                f"{stdev([150, 80, 100, 120, 110]):.2f}"
+            ),
+            "lr-sd": (
+                f"{stdev([60, 35, 40, 48, 44]):.2f}"
+            ),
+            "ar-sd-percent": (
+                f"{100 * stdev([10, 5, 8, 8, 8]) / 10:.2f}%"
+            )
+        })
+
+        self.assertNotIn(
+            'id="dashboard-context-sd-unavailable"', html
+        )
+
+    def test_dashboard_context_nine_mock_gate(self):
+        self.seed_dashboard_context(9)
+
+        self.assert_dashboard_context({
+            "change": "—",
+            "previous-mean": "—",
+            "easy-history": "4",
+            "hard-recent": "2"
+        })
+
+    def test_dashboard_context_ten_mock_change_and_mix(self):
+        from statistics import stdev
+
+        self.seed_dashboard_context()
+        before = self.db_path.read_bytes()
+
+        html = self.assert_dashboard_context({
+            "previous-mean": "112.00/150",
+            "recent-mean": "92.00/150",
+            "change": "-20.00",
+            "sd": (
+                f"{stdev([0, 130, 90, 125, 115]):.2f}"
+            ),
+            "easy-history": "4",
+            "medium-history": "3",
+            "hard-history": "3",
+            "easy-recent": "2",
+            "medium-recent": "1",
+            "hard-recent": "2"
+        })
+
+        self.assertRegex(
+            html,
+            r"Previous\s+5:\s+2026-12-01\s+to\s+2026-12-05"
+        )
+        self.assertRegex(
+            html,
+            r"Latest\s+5:\s+2026-12-06\s+to\s+2026-12-10"
+        )
+        self.assertIn(
+            'id="dashboard-context-mix-changed"', html
+        )
+        self.assertIn(
+            'data-insight-code="raw_change"', html
+        )
+
+        self.assertEqual(
+            self.db_path.read_bytes(), before
+        )
+
+    def test_dashboard_context_zero_variability_and_unchanged_mix(self):
+        for i in range(10):
+            self.seed_history_mock(
+                f"Zero {i}",
+                difficulty="Hard",
+                marks=(0, 0, 0, 0)
+            )
+
+        html = self.assert_dashboard_context({
+            "previous-mean": "0.00/150",
+            "recent-mean": "0.00/150",
+            "change": "0.00",
+            "sd": "0.00",
+            "lr-sd": "0.00",
+            "lr-sd-percent": "0.00%",
+            "hard-recent": "5",
+            "hard-history": "10"
+        })
+
+        self.assertIn(
+            'id="dashboard-context-mix-unchanged"', html
+        )
+        self.assertNotIn(
+            'id="dashboard-context-mix-changed"', html
+        )
+
+    def test_dashboard_context_insights_use_specific_profiles(self):
+        for i in range(5):
+            self.seed_history_mock(
+                f"Hard {i}",
+                difficulty="Hard",
+                marks=(42, 8, 27, 28)
+            )
+
+        self.seed_goal_profile(
+            "General", (60, 10, 40, 40)
+        )
+        self.seed_goal_profile(
+            "Hard", (40, 7, 30, 23)
+        )
+
+        html = self.assert_dashboard_context({})
+
+        self.assertIn(
+            'data-insight-code="overall_section_shortfall"',
+            html
+        )
+        self.assertIn(
+            'data-insight-code="section_priority"', html
+        )
+        self.assertIn("QA: 3.00 marks", html)
+        self.assertNotIn("LR: 18.00 marks", html)
+
+        self.assertLessEqual(
+            html.count('data-insight-code='), 4
+        )
+
+    def test_dashboard_context_insights_partial_and_zero_coverage(self):
+        self.seed_dashboard_context(5)
+
+        self.seed_goal_profile(
+            "Hard", (0, 0, 0, 0)
+        )
+
+        html = self.assert_dashboard_context({})
+
+        self.assertIn(
+            'data-insight-code="no_positive_goal"', html
+        )
+
+        self.seed_goal_profile(
+            "Easy", (55, 10, 35, 35)
+        )
+
+        html = self.assert_dashboard_context({})
+
+        self.assertIn(
+            'data-insight-code="partial_goal_coverage"',
+            html
+        )
+        self.assertNotIn(
+            'data-insight-code="no_positive_goal"', html
+        )
+        self.assertNotIn(
+            'data-insight-code="no_goal"', html
+        )
+
+    def test_dashboard_context_calculation_failure(self):
+        self.seed_dashboard_context(1)
+
+        before = self.db_path.read_bytes()
+
+        with patch(
+            "app.variability_summary",
+            side_effect=ValueError(
+                "context calculation failure"
+            ),
+            create=True
+        ):
+            response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 503)
+
+        self.assertEqual(
+            self.db_path.read_bytes(), before
+        )
 
 if __name__ == "__main__":
     unittest.main()

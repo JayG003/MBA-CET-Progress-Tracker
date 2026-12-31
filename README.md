@@ -1,7 +1,7 @@
 # MBA CET Mock Test Tracker
 
 - **Application version:** 0.1.0
-- **Development stage:** Stage 6.7 complete; Stage 7 pending
+- **Development stage:** Stage 7 — Dashboard functional acceptance completed
 - **Target examination:** MAH MBA/MMS CET 2027
 - **Platform:** Windows
 - **Application type:** Offline, single-user application
@@ -129,6 +129,39 @@ The comparison displays:
 
 Goal attainment is calculated against personal targets.
 It is not a statistically normalized examination score.
+
+### Combined performance Dashboard
+
+The Dashboard provides a live preparation overview across all
+compatible mock results, institutes and difficulty levels.
+
+Implemented features:
+
+- Current performance using the latest five available mocks.
+- Best score, total mock count and latest score.
+- General reference target.
+- Difficulty-aware applicable goal evaluation.
+- Overall attainment and improvement requirements.
+- Goal coverage and eligible sample counts.
+- Chronological raw score trend.
+- Trailing five-mock moving average.
+- Current applicable goal markers.
+- General reference goal line.
+- Difficulty-specific chart markers.
+- Accessible chart data tables.
+- Normalized section performance bars.
+- Section-wise goal deficits and improvement priorities.
+- Overall and section-wise consistency.
+- Non-overlapping previous-five versus latest-five comparison.
+- Difficulty composition summaries.
+- Deterministic research-informed insights.
+- Explicit empty, provisional and unavailable states.
+
+The Dashboard responds to mock creation, editing, deletion and
+current goal changes without storing derived analytical values.
+
+All original mock scores remain unchanged by analytical
+calculations.
 
 ## 5. Database implementation
 
@@ -322,8 +355,13 @@ The chart preview fixture is available at:
 
     tests/fixtures/chart_preview.html
 
-Production Dashboard and Analytics chart integration
-will be implemented in Stages 7 and 8.
+Production Dashboard chart integration is complete.
+
+The Dashboard uses locally bundled Chart.js, theme-aware
+rendering, chronological score data, moving averages and
+applicable current goal markers.
+
+Detailed Analytics chart integration is scheduled for Stage 8.
 
 ## 10. Development setup
 
@@ -417,6 +455,47 @@ Final database integrity and foreign key checks passed.
 Production data, settings and previous test fixtures remained
 unchanged during acceptance testing.
 
+### Stage 7 acceptance baseline
+
+| Verification | Result |
+|---|---|
+| Database tests | 66 passed |
+| Analytics tests | 173 passed |
+| Dashboard tests | 42 passed |
+| Complete regression suite | 610 passed |
+| Dependency verification | No broken requirements |
+
+Dashboard tests form part of the complete regression suite.
+
+### Stage 7 manual acceptance
+
+The Dashboard was verified against controlled temporary
+SQLite fixtures.
+
+Verification covered:
+
+- Empty application states.
+- Combined performance calculations.
+- Difficulty-aware goal applicability.
+- General fallback.
+- Explicit zero targets.
+- Moving averages and chart accuracy.
+- Section performance and improvement priorities.
+- Sample standard deviations.
+- Five-mock and ten-mock eligibility gates.
+- Difficulty composition.
+- Deterministic insights.
+- Recalculation after mock and goal changes.
+- Persistent settings.
+- All four themes.
+- Responsive layouts and keyboard navigation.
+- Offline operation.
+
+Final database integrity and foreign key verification passed.
+
+Production databases, settings and previous accepted test
+databases remained unchanged.
+
 ## 13. Project structure
 
 ```text
@@ -477,8 +556,11 @@ bundled visualization assets.
 
 Keep graph.html and its required vendor assets together.
 
-The Stage 6.7 graph update is required before proceeding
-to Stage 7.
+The Stage 7 architecture graph documents the integrated
+Dashboard, difficulty-aware analytical functions, local chart
+rendering, templates and automated test relationships.
+
+Graph statistics are recorded in GRAPH_REPORT.md.
 
 Generated graph statistics are recorded in GRAPH_REPORT.md.
 Do not reuse outdated node or edge counts.
@@ -494,13 +576,14 @@ Do not reuse outdated node or edge counts.
 | 5 | Shared frontend and themes | Complete |
 | 6 | Mock and goal management | Complete |
 | 6.7 | Difficulty-specific goal extension | Complete |
-| 7 | Dashboard | Pending |
-| 8 | Detailed analytics | Pending |
+| 7 | Dashboard | Functional acceptance complete |
+| 8 | Detailed analytics | Next |
 | 9 | Data protection and settings | Pending |
 | 10 | Windows launcher and packaging | Pending |
 | 11 | Final acceptance and delivery | Pending |
 
-The Stage 6.7 Graphify update has been completed and verified.
+The Stage 7 documentation, Graphify update and Git checkpoint
+must be finalized before Stage 8 begins.
 
 The current graph contains 925 nodes, 2908 edges and
 37 communities, representing all 568 automated test methods.
@@ -510,8 +593,6 @@ manually verified.
 
 ## 16. Current limitations
 
-- The Dashboard does not yet display integrated production
-  analytical charts or complete live statistics.
 - The detailed Analytics page is not implemented.
 - General-purpose backup and restore management is pending.
 - Windows launcher and installer packaging are pending.

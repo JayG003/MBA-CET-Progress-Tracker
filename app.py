@@ -43,15 +43,24 @@ from knowledge import (
     KnowledgeValidationError,
     get_active_pattern,
     get_analysis_defaults,
+    get_section_strategies,
     load_knowledge
 )
 from theme_manager import ThemeManager
 
 from analytics import (
     prepare_mocks,
+    overall_summary,
+    combined_goal_summary,
+    combined_section_summary,
+    moving_average,
     evaluate_mock_goal,
     goal_summary,
     compare_mocks_with_profiles,
+    adjacent_block_change,
+    variability_summary,
+    difficulty_summary,
+    generate_dashboard_insights,
     section_summary
 )
 
@@ -169,9 +178,156 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
 
     @app.get("/")
     def dashboard():
+
+        try:
+            with closing(connect_db(db_path)) as conn:
+
+                with conn:
+
+                    conn.execute("BEGIN")
+
+                    records = list_mocks(conn)
+
+                    goal_profiles = {
+                        scope: get_current_goals(
+                            conn,
+                            pattern["id"],
+                            goal_scope=scope
+                        )
+                        for scope in GOAL_SCOPES
+                    }
+
+                    general_goal = goal_profiles["General"]
+
+            defaults = get_analysis_defaults(knowledge)
+
+            summary = overall_summary(
+                records,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            general_target = goal_summary(
+                [],
+                general_goal,
+                pattern=pattern,
+                defaults=defaults
+            )["goal_total"]
+
+            goal_progress = combined_goal_summary(
+                records,
+                goal_profiles,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            section_progress = combined_section_summary(
+                records,
+                goal_profiles,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            recent_change = adjacent_block_change(
+                records,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            variability = variability_summary(
+                records,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            difficulty_mix = difficulty_summary(
+                records,
+                pattern=pattern,
+                defaults=defaults
+            )
+
+            dashboard_insights = generate_dashboard_insights(
+                records,
+                pattern=pattern,
+                defaults=defaults,
+                strategies=get_section_strategies(knowledge),
+                goal_progress=goal_progress,
+                section_progress=section_progress
+            )
+
+            trend_rows = []
+
+            for row in moving_average(
+                records,
+                pattern=pattern,
+                defaults=defaults
+            ):
+
+                evaluation = evaluate_mock_goal(
+                    row,
+                    goal_profiles,
+                    pattern=pattern
+                )
+
+                goal = evaluation["goals"]
+
+                scope = (
+                    None if goal is None
+                    else goal["goal_scope"]
+                )
+
+                if scope == "General":
+                    scope = "General fallback"
+
+                trend_rows.append({
+                    "id": row["id"],
+                    "date": row["test_date"],
+                    "name": row["mock_name"],
+                    "institute": row["institute_name"],
+                    "difficulty": row["difficulty"],
+                    "total": row["total"],
+                    "mean": row["moving_average"],
+                    "count": row["recent_count"],
+                    "provisional": row["recent_provisional"],
+                    "target": evaluation["goal_total"],
+                    "scope": scope
+                })
+
+            chart_data = {
+                "maximum_marks": summary["maximum_marks"],
+                "window": defaults["window"],
+                "general_target": general_target,
+                "rows": trend_rows
+            }
+
+        except (sqlite3.Error, ValueError):
+
+            app.logger.exception(
+                "Unable to load dashboard."
+            )
+
+            return render_template(
+                "placeholder.html",
+                page_title="Dashboard",
+                placeholder_message=(
+                    "Unable to load dashboard. Please try again."
+                )
+            ), 503
+
         return render_template(
             "dashboard.html",
-            page_title="Dashboard"
+            page_title="Dashboard",
+            summary=summary,
+            general_target=general_target,
+            goal_progress=goal_progress,
+            chart_data=chart_data,
+            section_progress=section_progress,
+            recent_change=recent_change,
+            variability=variability,
+            difficulty_mix=difficulty_mix,
+            dashboard_insights=dashboard_insights,
+            section_names=SECTION_NAMES,
+            window=defaults["window"]
         )
 
     # @app.get("/mocks/add")
