@@ -3,10 +3,13 @@ import sys
 import secrets
 import hashlib
 import json
+import re
 
 from pathlib import Path
 from contextlib import closing
 from datetime import date, timedelta
+from threading import Event, Lock
+from time import monotonic
 
 from flask import (
     Flask,
@@ -17,10 +20,21 @@ from flask import (
     url_for
 )
 
-from waitress import serve
+from server_runner import run_server
 
 from database import (
     init_db,
+    backup_db,
+    SCHEMA_VERSION,
+    maybe_create_automatic_backup,
+    backup_directory,
+    list_backups,
+    resolve_backup_selection,
+    preview_restore,
+    restore_db,
+    RestoreConflictError,
+    RestoreFailedError,
+    InvalidBackupError,
     GOAL_SCOPES,
     connect_db,
     list_institutes,
@@ -208,23 +222,227 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict"
     )
+    request_lock = Lock()
+
+    shutdown_requested = Event()
+
+    app.config["SHUTDOWN_AVAILABLE"] = False
+
+    app.extensions["request_lock"] = request_lock
+
+    app.extensions["shutdown_requested"] = shutdown_requested
+
+    form_epoch = secrets.token_hex(16)
+
+    original_wsgi_app = app.wsgi_app
+
+    def serialized_wsgi_app(environ, start_response):
+
+        def reject(status, message):
+            body = message.encode("utf-8")
+
+            start_response(
+                status,
+                [
+                    (
+                        "Content-Type",
+                        "text/plain; charset=utf-8"
+                    ),
+                    (
+                        "Content-Length",
+                        str(len(body))
+                    ),
+                    (
+                        "Cache-Control",
+                        "no-store"
+                    )
+                ]
+            )
+
+            return [body]
+
+        host = environ.get(
+            "HTTP_HOST",
+            ""
+        ).lower()
+
+        if not re.fullmatch(
+            r"(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?",
+            host
+        ) or (
+            ":" in host
+            and not 1 <= int(
+                host.rsplit(":", 1)[1]
+            ) <= 65535
+        ):
+            return reject(
+                "400 Bad Request",
+                "Invalid local Host."
+            )
+
+        if environ.get("REMOTE_ADDR") != "127.0.0.1":
+            return reject(
+                "403 Forbidden",
+                "Local connections only."
+            )
+
+        method = environ.get(
+            "REQUEST_METHOD",
+            ""
+        )
+
+        origin = environ.get("HTTP_ORIGIN")
+
+        if (
+            method not in ("GET", "HEAD", "OPTIONS")
+            and origin is not None
+        ):
+            expected_origin = (
+                environ.get(
+                    "wsgi.url_scheme",
+                    "http"
+                )
+                + "://"
+                + host
+            )
+
+            if origin != expected_origin:
+                return reject(
+                    "403 Forbidden",
+                    "Invalid request origin."
+                )
+
+        if shutdown_requested.is_set():
+            return reject(
+                "503 Service Unavailable",
+                "Application is shutting down."
+            )
+
+        path = environ.get(
+            "PATH_INFO",
+            ""
+        )
+
+        if path.startswith("/static/"):
+            return original_wsgi_app(
+                environ,
+                start_response
+            )
+
+        with request_lock:
+
+            if shutdown_requested.is_set():
+                return reject(
+                    "503 Service Unavailable",
+                    "Application is shutting down."
+                )
+
+            return original_wsgi_app(
+                environ,
+                start_response
+            )
+
+    app.wsgi_app = serialized_wsgi_app
+
+    def attempt_automatic_backup():
+
+        try:
+
+            maybe_create_automatic_backup(
+                db_path,
+                pattern_id=pattern["id"],
+                section_maxima=section_maxima
+            )
+
+        except Exception as error:
+
+            # Maintenance failure must not turn a
+            # committed save into an apparent failure
+            # or prevent the application from opening.
+
+            app.logger.warning(
+                "Automatic backup maintenance failed (%s).",
+                type(error).__name__
+            )
+
+    attempt_automatic_backup()
+
+    @app.after_request
+    def maintain_automatic_backups(response):
+
+        page_used = (
+            request.method == "GET"
+
+            and response.status_code == 200
+
+            and request.endpoint in (
+                "dashboard",
+                "add_mock",
+                "mock_history",
+                "mock_detail",
+                "edit_mock",
+                "analytics_page",
+                "goals_page",
+                "settings_page"
+            )
+        )
+
+        data_saved = (
+            request.method == "POST"
+
+            and response.status_code == 303
+
+            and request.endpoint in (
+                "add_mock",
+                "edit_mock",
+                "remove_mock",
+                "goals_page"
+            )
+        )
+
+        if page_used or data_saved:
+            attempt_automatic_backup()
+
+        if request.endpoint in (
+            "settings_page",
+            "backup_preview_page",
+            "restore_backup",
+            "create_manual_backup",
+            "shutdown_application"
+        ):
+            response.headers["Cache-Control"] = "no-store"
+
+        return response
 
     def get_csrf_token():
+
         token = session.get("csrf_token")
 
-        if not isinstance(token, str) or not token:
-            token = secrets.token_urlsafe(32)
+        if (
+            not isinstance(token, str)
+            or not token.startswith(form_epoch + ".")
+        ):
+
+            token = (
+                form_epoch
+                + "."
+                + secrets.token_urlsafe(32)
+            )
+
             session["csrf_token"] = token
+
+            session.pop("pending_duplicate_mock", None)
 
         return token
 
     def valid_csrf_token():
+
         tokens = request.form.getlist("csrf_token")
         expected = session.get("csrf_token")
 
         return (
             isinstance(expected, str)
-            and bool(expected)
+            and expected.startswith(form_epoch + ".")
             and len(tokens) == 1
             and secrets.compare_digest(
                 tokens[0].encode("utf-8"),
@@ -2106,18 +2324,545 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
             code=303
         )
 
-    def render_settings(error=None, status=200):
+    pending_restore_confirmations = {}
+
+    def render_backup_page(
+        *,
+        preview=None,
+        restore_token=None,
+        error=None,
+        status=200,
+        restore_notice=None
+    ):
+
+        try:
+
+            backups = list_backups(
+                backup_directory(db_path)
+            )
+
+        except (OSError, ValueError):
+
+            app.logger.warning(
+                "Unable to list backups."
+            )
+
+            backups = []
+            preview = None
+            restore_token = None
+
+            error = (
+                "Unable to list backups. Please try again."
+                if error is None
+                else error + " Unable to list backups."
+            )
+
+            status = 503
+
+        return render_template(
+            "backup_preview.html",
+            page_title="Data backups",
+            backups=backups,
+            preview=preview,
+            error=error,
+            restore_token=restore_token,
+            restore_notice=restore_notice,
+            goal_profiles=GOAL_SCOPES,
+            max_total=pattern["value"]["marks"]
+        ), status
+
+    @app.get("/settings/backups")
+    def backup_preview_page():
+
+        key = get_csrf_token()
+
+        # Only the latest preview in this browser
+        # session can be confirmed.
+        pending_restore_confirmations.pop(key, None)
+
+        names = request.args.getlist("backup")
+
+        if (
+            any(
+                field != "backup"
+                for field in request.args
+            )
+            or len(names) > 1
+        ):
+
+            return render_backup_page(
+                error="Invalid backup selection.",
+                status=400
+            )
+
+        notice = session.pop("restore_notice", None)
+
+        if not names:
+
+            return render_backup_page(
+                restore_notice=notice
+            )
+
+        try:
+
+            preview = preview_restore(
+                db_path,
+                names[0],
+                pattern_id=pattern["id"],
+                section_maxima=section_maxima
+            )
+
+        except InvalidBackupError:
+
+            return render_backup_page(
+                error=(
+                    "Selected backup is invalid, "
+                    "incompatible, or not standalone."
+                ),
+                status=422
+            )
+
+        except FileNotFoundError:
+
+            return render_backup_page(
+                error="Selected backup not found.",
+                status=404
+            )
+
+        except ValueError:
+
+            return render_backup_page(
+                error="Invalid backup selection.",
+                status=400
+            )
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            TypeError
+        ):
+
+            app.logger.warning(
+                "Unable to read restore preview."
+            )
+
+            return render_backup_page(
+                error="Unable to prepare restore preview.",
+                status=503
+            )
+
+        now = monotonic()
+
+        for old_key, pending in list(
+            pending_restore_confirmations.items()
+        ):
+
+            if pending["expires_at"] <= now:
+
+                del pending_restore_confirmations[old_key]
+
+        if len(pending_restore_confirmations) >= 64:
+
+            del pending_restore_confirmations[
+                next(iter(pending_restore_confirmations))
+            ]
+
+        token = secrets.token_urlsafe(32)
+
+        pending_restore_confirmations[key] = {
+            "token": token,
+            "backup": preview["backup"]["name"],
+            "current_fingerprint": (
+                preview["current"]["fingerprint"]
+            ),
+            "backup_fingerprint": (
+                preview["snapshot"]["fingerprint"]
+            ),
+            "expires_at": now + 900
+        }
+
+        return render_backup_page(
+            preview=preview,
+            restore_token=token
+        )
+
+    def invalidate_pre_restore_forms():
+
+        nonlocal form_epoch
+
+        form_epoch = secrets.token_hex(16)
+
+        pending_restore_confirmations.clear()
+        pending_edit_confirmations.clear()
+
+    @app.post("/settings/backups/restore")
+    def restore_backup():
+
+        if not valid_csrf_token():
+
+            return render_backup_page(
+                error=(
+                    "Invalid form token. "
+                    "Open a fresh restore preview."
+                ),
+                status=403
+            )
+
+        required = {
+            "csrf_token",
+            "backup",
+            "restore_token",
+            "confirm_restore"
+        }
+
+        if (
+            set(request.form) != required
+            or any(
+                len(request.form.getlist(field)) != 1
+                for field in required
+            )
+            or request.form.getlist(
+                "confirm_restore"
+            ) != ["RESTORE"]
+        ):
+
+            return render_backup_page(
+                error=(
+                    "Explicit restore confirmation is required. "
+                    "Open a fresh preview."
+                ),
+                status=400
+            )
+
+        key = session["csrf_token"]
+
+        pending = pending_restore_confirmations.pop(
+            key,
+            None
+        )
+
+        token = request.form["restore_token"]
+
+        if (
+            pending is None
+            or pending["expires_at"] <= monotonic()
+            or pending["backup"] != request.form["backup"]
+            or not secrets.compare_digest(
+                token.encode("utf-8"),
+                pending["token"].encode("utf-8")
+            )
+        ):
+
+            return render_backup_page(
+                error=(
+                    "Restore confirmation is invalid or outdated. "
+                    "Open a fresh preview."
+                ),
+                status=409
+            )
+
+        session.pop("restore_notice", None)
+
+        options = {
+            "pattern_id": pattern["id"],
+            "section_maxima": section_maxima
+        }
+
+        try:
+
+            result = restore_db(
+                db_path,
+                pending["backup"],
+                **options,
+                expected_current_fingerprint=(
+                    pending["current_fingerprint"]
+                ),
+                expected_backup_fingerprint=(
+                    pending["backup_fingerprint"]
+                ),
+                confirm_restore=True
+            )
+
+        except RestoreConflictError:
+
+            return render_backup_page(
+                error=(
+                    "Current data or the selected backup changed. "
+                    "Open a fresh preview."
+                ),
+                status=409
+            )
+
+        except InvalidBackupError:
+
+            return render_backup_page(
+                error=(
+                    "Selected backup is invalid, "
+                    "incompatible, or not standalone."
+                ),
+                status=422
+            )
+
+        except FileNotFoundError:
+
+            return render_backup_page(
+                error="Selected backup not found.",
+                status=404
+            )
+
+        except ValueError:
+
+            return render_backup_page(
+                error="Invalid backup selection.",
+                status=400
+            )
+
+        except RestoreFailedError as error:
+
+            invalidate_pre_restore_forms()
+
+            app.logger.exception(
+                "Database restoration did not complete."
+            )
+
+            message = (
+                "Restoration did not complete. "
+                "Review current data before retrying."
+            )
+
+            if error.recovery_path is not None:
+
+                message += (
+                    " Recovery backup retained: "
+                    f"{error.recovery_path.name}."
+                )
+
+            return render_backup_page(
+                error=message,
+                status=503
+            )
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            TypeError
+        ):
+
+            invalidate_pre_restore_forms()
+
+            app.logger.exception(
+                "Unable to complete restoration."
+            )
+
+            return render_backup_page(
+                error=(
+                    "Unable to complete restoration. "
+                    "Review current data before retrying."
+                ),
+                status=503
+            )
+
+        invalidate_pre_restore_forms()
+
+        recovery_name = result["recovery_path"].name
+
+        try:
+
+            reopened = preview_restore(
+                db_path,
+                recovery_name,
+                **options
+            )
+
+            if (
+                reopened["current"]["fingerprint"]
+                != result["restored"]["fingerprint"]
+                or reopened["snapshot"]["fingerprint"]
+                != pending["current_fingerprint"]
+            ):
+
+                raise RuntimeError(
+                    "Reopened database or recovery "
+                    "fingerprint differs."
+                )
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError
+        ):
+
+            app.logger.exception(
+                "Post-restore verification failed."
+            )
+
+            return render_backup_page(
+                error=(
+                    "Restoration returned, but the application "
+                    "could not verify the reopened database. "
+                    "Recovery backup retained: "
+                    f"{recovery_name}. "
+                    "Stop and review current data before retrying."
+                ),
+                status=503
+            )
+
+        session["restore_notice"] = {
+            "backup": pending["backup"],
+            "recovery": recovery_name,
+            "migrated": result["migrated"]
+        }
+
+        return redirect(
+            url_for("backup_preview_page"),
+            code=303
+        )
+
+    def render_settings(
+        error=None,
+        status=200,
+        manual_backup_notice=None
+    ):
+
         return render_template(
             "settings.html",
             page_title="Settings",
-            error=error
+            error=error,
+            manual_backup_notice=manual_backup_notice,
+            shutdown_available=app.config["SHUTDOWN_AVAILABLE"],
+            database_path=str(db_path.resolve()),
+            backups_path=str(backup_directory(db_path)),
+            preferences_path=str(
+                theme_manager.settings_path.resolve()
+            ),
+            schema_version=SCHEMA_VERSION,
+            exam_pattern=pattern,
+            section_maxima=section_maxima
         ), status
+
+    @app.post("/settings/backups/manual")
+    def create_manual_backup():
+
+        if not valid_csrf_token():
+
+            return render_settings(
+                error=(
+                    "Invalid form token. "
+                    "Reload Settings and try again."
+                ),
+                status=403
+            )
+
+        if (
+            set(request.form) != {"csrf_token"}
+            or set(request.args)
+        ):
+
+            return render_settings(
+                error="Invalid manual backup request.",
+                status=400
+            )
+
+        session.pop("manual_backup_notice", None)
+
+        try:
+
+            path = backup_db(
+                db_path,
+                pattern_id=pattern["id"],
+                section_maxima=section_maxima,
+                category="manual"
+            )
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            ValueError
+        ):
+
+            app.logger.exception(
+                "Unable to create a verified manual backup."
+            )
+
+            return render_settings(
+                error=(
+                    "Unable to create a verified backup. "
+                    "Check available disk space and folder "
+                    "permissions, then try again."
+                ),
+                status=503
+            )
+
+        session["manual_backup_notice"] = path.name
+
+        return redirect(
+            url_for("settings_page"),
+            code=303
+        )
+
+    @app.post("/settings/shutdown")
+    def shutdown_application():
+
+        if not valid_csrf_token():
+            return render_settings(
+                error=(
+                    "Invalid form token. "
+                    "Reload Settings and try again."
+                ),
+                status=403
+            )
+
+        if (
+            set(request.form) != {
+                "csrf_token",
+                "confirm_exit"
+            }
+            or set(request.args)
+            or request.form.getlist(
+                "confirm_exit"
+            ) != ["yes"]
+        ):
+            return render_settings(
+                error=(
+                    "Confirm that you want "
+                    "to exit the application."
+                ),
+                status=400
+            )
+
+        if not app.config["SHUTDOWN_AVAILABLE"]:
+            return render_settings(
+                error=(
+                    "Exit using the server terminal "
+                    "in this mode."
+                ),
+                status=503
+            )
+
+        response = render_template(
+            "shutdown.html"
+        )
+
+        shutdown_requested.set()
+
+        return response
 
     @app.route("/settings", methods=["GET", "POST"])
     def settings_page():
 
         if request.method == "GET":
-            return render_settings()
+
+            return render_settings(
+                manual_backup_notice=session.pop(
+                    "manual_backup_notice",
+                    None
+                )
+            )
 
         if not valid_csrf_token():
             return render_settings(
@@ -2142,7 +2887,9 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
             len(destinations) != 1
             or (
                 destinations[0] not in dict(NAVIGATION)
-                and destinations[0] not in ("mock_detail", "edit_mock")
+                and destinations[0] not in (
+                    "mock_detail", "edit_mock", "backup_preview_page"
+                )
             )
         ):
             return render_settings(
@@ -2213,6 +2960,18 @@ def create_app(*, db_path=None, knowledge_dir=None, settings_path=None):
                 continue
 
             values = request.form.getlist(field)
+
+            if field == "return_backup":
+                if destination != "backup_preview_page" or len(values) != 1:
+                    return render_settings(error="Invalid return query.", status=400)
+
+                try:
+                    resolve_backup_selection(backup_directory(db_path), values[0])
+                except (ValueError, OSError):
+                    return render_settings(error="Invalid return query.", status=400)
+
+                return_query["backup"] = values[0]
+                continue
 
             if field == "return_goal_profile":
 
@@ -2297,10 +3056,4 @@ if __name__ == "__main__":
 
         raise SystemExit(1)
 
-    print("MBA CET Tracker: http://127.0.0.1:8765")
-
-    serve(
-        app,
-        host="127.0.0.1",
-        port=8765
-    )
+    run_server(app, port=8765)

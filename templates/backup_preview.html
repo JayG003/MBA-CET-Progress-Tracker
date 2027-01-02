@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% macro profile_targets(profile) %}
+    {% if profile.total is none %}
+        Not set
+    {% else %}
+        {{ profile.targets.lr }} / {{ profile.targets.ar }} /
+        {{ profile.targets.qa }} / {{ profile.targets.varc }}
+        <strong>({{ profile.total }}/{{ max_total }})</strong>
+    {% endif %}
+{% endmacro %}
+
+{% block content %}
+
+<div class="detail-layout">
+
+    <div class="form-actions">
+        <a class="button-secondary"
+           href="{{ url_for('settings_page') }}">Back to Settings</a>
+    </div>
+
+    {% if error %}
+        <div id="preview-error"
+             class="form-error"
+             role="alert">{{ error }}</div>
+    {% endif %}
+        {% if restore_notice %}
+
+        <section class="panel"
+                id="restore-success"
+                role="status">
+
+            <h2>Restoration completed successfully</h2>
+
+            <p>
+                Restored backup:
+                <strong class="restore-backup-name">
+                    {{ restore_notice.backup }}
+                </strong>
+            </p>
+
+            <p>
+                Recovery backup:
+                <strong class="restore-backup-name">
+                    {{ restore_notice.recovery }}
+                </strong>
+            </p>
+
+            {% if restore_notice.migrated %}
+
+                <p>
+                    Schema version 2 is active.
+                    The original legacy backup is unchanged.
+                </p>
+
+            {% endif %}
+
+            <a class="button-primary"
+            href="{{ url_for('dashboard') }}">
+                Open Dashboard
+            </a>
+
+        </section>
+
+    {% endif %}
+
+    <section class="panel" aria-labelledby="backup-list-heading">
+        <h2 id="backup-list-heading">Saved backups</h2>
+
+        {% if backups %}
+            <div class="table-scroll" role="region"
+                 aria-label="Available backups" tabindex="0">
+                <table id="backup-list-table" class="history-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Backup file</th>
+                            <th scope="col">Category</th>
+                            <th scope="col">Created (UTC)</th>
+                            <th scope="col">Size (MB)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in backups %}
+                            <tr>
+                                <th scope="row">
+                                    <a class="button-secondary"
+                                       href="{{ url_for('backup_preview_page', backup=item.name) }}"
+                                       {% if preview and item.name == preview.backup.name %}
+                                       aria-current="page"
+                                       {% endif %}>{{ item.name }}</a>
+                                </th>
+                                <td>{{ item.category }}</td>
+                                <td>
+                                    <time datetime="{{ item.created_at.isoformat() }}">
+                                        {{ item.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                                    </time>
+                                </td>
+                                <td title="{{ item.size_bytes }} bytes">
+                                    {{ "%.6f"|format(item.size_bytes / 1000000) }} MB
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% elif not error %}
+            <p id="preview-no-backups">No saved backups yet.</p>
+        {% endif %}
+    </section>
+
+    {% if preview %}
+        <section class="panel" aria-labelledby="restore-preview-heading">
+            <h2 id="restore-preview-heading">Restore preview</h2>
+
+            <p id="preview-backup-filename">{{ preview.backup.name }}</p>
+
+            <p class="muted">No data has been changed.
+                Restoring would replace the current database, not merge records.</p>
+
+            {% if preview.migration_required %}
+                <p id="preview-migration-required" role="status">
+                    This version-1 backup requires a controlled schema migration
+                    before restoration. It has not been migrated.
+                </p>
+            {% endif %}
+
+            <div class="table-scroll" role="region"
+                 aria-label="Current versus backup record counts" tabindex="0">
+                <table class="history-table" id="preview-counts-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Metric</th>
+                            <th scope="col">Current</th>
+                            <th scope="col">Backup</th>
+                            <th scope="col">Change</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">Schema version</th>
+                            <td>{{ preview.current.schema_version }}</td>
+                            <td>{{ preview.snapshot.schema_version }}</td>
+                            <td>—</td>
+                        </tr>
+
+                        {% for field, label in (
+                            ('institutes', 'Institutes'),
+                            ('mock_tests', 'Mock results'),
+                            ('goals', 'Goal versions')
+                        ) %}
+                            <tr>
+                                <th scope="row">{{ label }}</th>
+                                <td id="preview-current-{{ field }}">{{ preview.current[field] }}</td>
+                                <td id="preview-backup-{{ field }}">{{ preview.snapshot[field] }}</td>
+                                <td id="preview-change-{{ field }}">{% if preview.changes[field] > 0 %}{{ "%+d"|format(preview.changes[field]) }}{% else %}{{ preview.changes[field] }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <h3>Goal profiles</h3>
+            <p class="muted">Section targets: LR / AR / QA / VARC (total).
+                Only saved profile targets are shown; General fallback is not
+                counted as a saved difficulty-specific goal.</p>
+
+            <div class="table-scroll" role="region"
+                 aria-label="Current and backup goal profiles" tabindex="0">
+                <table class="history-table" id="preview-profiles-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Profile</th>
+                            <th scope="col">Current targets</th>
+                            <th scope="col">Backup targets</th>
+                            <th scope="col">Current versions</th>
+                            <th scope="col">Backup versions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for scope in goal_profiles %}
+                            <tr>
+                                <th scope="row">{{ scope }}</th>
+                                <td id="preview-current-{{ scope }}">{{ profile_targets(preview.current.profiles[scope]) }}</td>
+                                <td id="preview-backup-{{ scope }}">{{ profile_targets(preview.snapshot.profiles[scope]) }}</td>
+                                <td>{{ preview.current.profiles[scope].versions }}</td>
+                                <td>{{ preview.snapshot.profiles[scope].versions }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="form-actions">
+                <a class="button-secondary"
+                   href="{{ url_for('backup_preview_page') }}">Close preview</a>
+                <button class="button-primary button-danger"
+                        type="button"
+                        id="preview-restore-button">
+                    Restore backup
+                </button>
+            </div>
+        </section>
+
+        <dialog id="restore-dialog"
+                class="delete-dialog"
+                aria-labelledby="restore-title"
+                aria-describedby="restore-warning">
+
+            <h2 id="restore-title">
+                Restore this backup?
+            </h2>
+
+            <p id="restore-warning"
+               class="delete-warning">
+
+                This replaces current mock results,
+                institutes, and all goal versions.
+
+                Records will not be merged.
+
+                A verified recovery backup will be created first.
+
+            </p>
+
+            <p class="restore-backup-name">
+                {{ preview.backup.name }}
+            </p>
+
+            <ul>
+
+                <li>
+                    Institutes:
+                    {{ preview.current.institutes }}
+                    →
+                    {{ preview.snapshot.institutes }}
+                </li>
+
+                <li>
+                    Mock results:
+                    {{ preview.current.mock_tests }}
+                    →
+                    {{ preview.snapshot.mock_tests }}
+                </li>
+
+                <li>
+                    Goal versions:
+                    {{ preview.current.goals }}
+                    →
+                    {{ preview.snapshot.goals }}
+                </li>
+
+            </ul>
+
+            {% if preview.migration_required %}
+
+                <p>
+                    The legacy copy will be migrated
+                    to schema version 2.
+
+                    The original backup will remain unchanged.
+                </p>
+
+            {% endif %}
+
+            <form id="restore-form"
+                  method="post"
+                  action="{{ url_for('restore_backup') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <input type="hidden"
+                       name="backup"
+                       value="{{ preview.backup.name }}">
+
+                <input type="hidden"
+                       name="restore_token"
+                       value="{{ restore_token }}">
+
+                <div class="form-field">
+
+                    <label for="restore-confirmation">
+                        Type RESTORE to confirm
+                    </label>
+
+                    <input id="restore-confirmation"
+                           name="confirm_restore"
+                           type="text"
+                           required
+                           pattern="RESTORE"
+                           autocomplete="off"
+                           spellcheck="false">
+
+                </div>
+
+                <div class="form-actions">
+
+                    <button id="restore-cancel"
+                            class="button-secondary"
+                            type="button"
+                            autofocus>
+                        Cancel
+                    </button>
+
+                    <button id="restore-submit"
+                            class="button-primary button-danger"
+                            type="submit"
+                            disabled>
+                        Restore database
+                    </button>
+
+                </div>
+
+            </form>
+
+        </dialog>
+
+        <script src="{{ url_for('static', filename='js/backup_restore.js') }}"
+                defer></script>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

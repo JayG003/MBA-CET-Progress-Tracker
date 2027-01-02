@@ -947,3 +947,25 @@ a {
     }
 
 }
+
+/* Stage 9.5 — Restore confirmation */
+
+.restore-backup-name {
+    overflow-wrap: anywhere;
+}
+
+#restore-dialog {
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+}
+
+/* Stage 9.6 — Settings and personal data paths */
+
+.settings-paths > div {
+    min-width: 0;
+}
+
+.settings-paths dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

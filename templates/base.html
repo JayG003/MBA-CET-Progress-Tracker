@@ -68,7 +68,7 @@
                  class="main-nav"
                  aria-label="Main navigation">
 
-                {% set active_endpoint = "mock_history" if request.endpoint in ("mock_detail", "edit_mock", "remove_mock") else request.endpoint %}
+                {% set active_endpoint = "mock_history" if request.endpoint in ("mock_detail", "edit_mock", "remove_mock") else ("settings_page" if request.endpoint in ("backup_preview_page", "restore_backup", "create_manual_backup", "shutdown_application") else request.endpoint) %}
 
                 {% for endpoint, label in navigation %}
 
@@ -151,32 +151,38 @@
                     action="{{ url_for('settings_page') }}">
 
                     <input type="hidden"
-                           name="csrf_token"
-                           value="{{ csrf_token }}">
+                        name="csrf_token"
+                        value="{{ csrf_token }}">
 
                     <input type="hidden"
-                           name="return_to"
-                           value="{{ 'mock_history' if request.endpoint in ('mock_detail', 'edit_mock', 'remove_mock') and record_mock_id is not defined else request.endpoint }}">
+                        name="return_to"
+                        value="{{ 'backup_preview_page' if request.endpoint == 'restore_backup' else ('settings_page' if request.endpoint in ('create_manual_backup', 'shutdown_application') else ('mock_history' if request.endpoint in ('mock_detail', 'edit_mock', 'remove_mock') and record_mock_id is not defined else request.endpoint)) }}">
 
                     {% if request.endpoint in ("mock_detail", "edit_mock") and record_mock_id is defined %}
 
                         <input type="hidden"
-                               name="return_mock_id"
-                               value="{{ record_mock_id }}">
+                            name="return_mock_id"
+                            value="{{ record_mock_id }}">
 
                     {% elif request.endpoint == "goals_page" and goal_profile is defined and goal_profile != "General" %}
 
                         <input type="hidden"
-                               name="return_goal_profile"
-                               value="{{ goal_profile }}">
+                            name="return_goal_profile"
+                            value="{{ goal_profile }}">
+
+                    {% elif request.endpoint == "backup_preview_page" and preview is defined and preview is not none %}
+
+                        <input type="hidden"
+                            name="return_backup"
+                            value="{{ preview.backup.name }}">
 
                     {% elif request.endpoint == "analytics_page" and analytics_return_query is defined %}
 
                         {% for name, value in analytics_return_query.items() %}
 
                             <input type="hidden"
-                                   name="return_{{ name }}"
-                                   value="{{ value }}">
+                                name="return_{{ name }}"
+                                value="{{ value }}">
 
                         {% endfor %}
 
@@ -187,8 +193,8 @@
                             {% for value in request.args.getlist(name) %}
 
                                 <input type="hidden"
-                                       name="return_{{ name }}"
-                                       value="{{ value }}">
+                                    name="return_{{ name }}"
+                                    value="{{ value }}">
 
                             {% endfor %}
 
@@ -202,8 +208,8 @@
                             ) %}
 
                                 <input type="hidden"
-                                       name="return_compare"
-                                       value="{{ record.id }}">
+                                    name="return_compare"
+                                    value="{{ record.id }}">
 
                             {% endfor %}
 

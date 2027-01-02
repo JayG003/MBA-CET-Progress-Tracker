@@ -1,7 +1,7 @@
 # MBA CET Mock Test Tracker
 
 - **Application version:** 0.1.0
-- **Development stage:** Stage 8 — Functional acceptance completed
+- **Development stage:** Stage 9 — Data protection and settings completed
 - **Target examination:** MAH MBA/MMS CET 2027
 - **Platform:** Windows
 - **Application type:** Offline, single-user application
@@ -162,6 +162,31 @@ current goal changes without storing derived analytical values.
 
 All original mock scores remain unchanged by analytical
 calculations.
+
+### Backup and recovery management
+
+- Verified standalone SQLite backups using the SQLite backup API.
+- Manual backup creation through Settings.
+- Automatic backups when committed data changes.
+- At most one successful automatic backup per local calendar day.
+- Retention of the seven latest valid automatic backups.
+- Manual, pre-restore and pre-migration backups are not removed by automatic retention.
+- Read-only backup selection and restoration previews.
+- Current and backup record counts with signed differences.
+- Independent comparison of all four goal profiles.
+- Explicit distinction between missing goals and zero targets.
+- Validation of database integrity, schema compatibility and foreign keys.
+- Controlled restoration of compatible legacy schema-version-1 backups.
+- Mandatory verified recovery backup before restoration.
+- Transactional restoration preserving record IDs and timestamps.
+- Rejection of corrupt, incompatible and outdated restoration requests.
+- Explicit typed RESTORE confirmation.
+- Recovery by restoring a pre-restore backup.
+
+Restoration replaces the application records with the selected
+backup. It does not merge records.
+
+Database backups do not include theme preferences.
 
 ## 5. Database implementation
 
@@ -397,6 +422,8 @@ Application runtime does not require internet access.
 
 ## 11. Running the application
 
+## Running the application
+
 ```powershell
 py app.py
 ```
@@ -405,9 +432,37 @@ Open:
 
 http://127.0.0.1:8765
 
-Stop the application using Ctrl+C in the terminal.
+### Safe shutdown
 
-The server binds exclusively to the local loopback interface.
+Open Settings, select the exit confirmation checkbox,
+and click Exit application.
+
+The application waits for active application operations
+before stopping the local server.
+
+Alternatively, press Ctrl+C in the server terminal.
+
+Closing a browser tab does not stop the local server.
+
+The application binds exclusively to the IPv4 loopback interface.
+
+### Local application protection
+
+- Loopback-only server connections.
+- Validation of accepted Host headers.
+- Rejection of mismatched Origin headers on mutation requests.
+- Session-based CSRF protection.
+- Explicit confirmation for destructive operations.
+- Serialized application requests during backup, restoration
+  and shutdown.
+- Rejection of new application operations during shutdown.
+- Safe server termination through the dedicated server_runner.py module.
+
+The application is intended for personal offline use.
+Local database and backup files are not encrypted.
+
+Users should retain verified backup copies on a separate
+trusted storage device to protect against disk failure.
 
 ## 12. Automated testing
 
@@ -528,56 +583,174 @@ Stages 8.4–8.7 were intentionally skipped following an approved
 scope revision. Existing analytical engine functions remain
 available for future development.
 
+### Stage 9 acceptance baseline
+
+| Verification | Result |
+|---|---:|
+| Existing Stage 8 regression suite | 640 passed |
+| Backup foundation tests | 12 passed |
+| Backup retention policy tests | 13 passed |
+| Automatic backup integration tests | 5 passed |
+| Restore preview backend tests | 15 passed |
+| Restore preview route tests | 10 passed |
+| Guarded restoration tests | 23 passed |
+| Restore interface tests | 20 passed |
+| Manual backup and Settings tests | 12 passed |
+| Shutdown and local-access protection tests | 12 passed |
+| Real Waitress server shutdown test | 1 passed |
+| Complete regression suite | 763 passed |
+
+All database and server lifecycle tests use isolated
+temporary environments.
+
+Final acceptance verifies exact record restoration,
+recovery snapshots, database integrity, foreign key
+consistency, safe shutdown and protection of production data.
+
 ## 13. Project structure
 
 ```text
 mba_cet_tracker/
+├── .gitattributes
+├── .gitignore
+├── .graphifyignore
 ├── app.py
-├── database.py
 ├── analytics.py
+├── database.py
 ├── knowledge.py
+├── server_runner.py
 ├── theme_manager.py
 ├── requirements.txt
 ├── README.md
 ├── Plan.md
-├── .gitignore
-├── .gitattributes
+├── settings.json                     # Local user preferences
+├── graphify-out.zip
+│
+├── data/                             # Local application database
+│   └── cet_tracker.db
+│
+├── backups/                          # Automatic, manual and recovery backups
+│
+├── docs/
+│   └── research/
+│       ├── Historical.csv
+│       ├── Limitations.md
+│       ├── Methodology.md
+│       ├── References.md
+│       └── Research.md
+│
 ├── knowledge_base/
-├── templates/
-│   ├── base.html
-│   ├── dashboard.html
-│   ├── goals.html
-│   ├── history.html
-│   ├── mock_form.html
-│   ├── mock_detail.html
-│   ├── mock_comparison.html
-│   ├── placeholder.html
-│   └── settings.html
+│   ├── analysis_rules.json
+│   ├── difficulty_benchmarks.json
+│   ├── exam_pattern.json
+│   ├── historical_exam_analysis.json
+│   ├── institute_information.json
+│   ├── preparation_strategies.json
+│   ├── score_percentile_data.json
+│   ├── sources.json
+│   └── syllabus.json
+│
 ├── static/
 │   ├── css/
 │   │   ├── style.css
 │   │   ├── themes.css
 │   │   └── themes/
+│   │       ├── dark.css
+│   │       ├── high-contrast-dark.css
+│   │       ├── high-contrast-light.css
+│   │       └── light.css
+│   │
 │   ├── js/
+│   │   ├── backup_restore.js
+│   │   ├── charts.js
+│   │   ├── dashboard_chart.js
+│   │   ├── goals_form.js
+│   │   ├── history_comparison.js
+│   │   ├── mock_detail.js
+│   │   ├── mock_form.js
+│   │   └── navigation.js
+│   │
 │   └── vendor/
+│       ├── chart.umd.min.js
+│       ├── Chart.js-LICENSE.txt
+│       └── kurkle-color-LICENSE.txt
+│
+├── templates/
+│   ├── analytics.html
+│   ├── analytics_goal_progress.html
+│   ├── analytics_overall.html
+│   ├── backup_preview.html
+│   ├── base.html
+│   ├── dashboard.html
+│   ├── goals.html
+│   ├── history.html
+│   ├── mock_comparison.html
+│   ├── mock_detail.html
+│   ├── mock_form.html
+│   ├── placeholder.html
+│   ├── score_trend.html
+│   ├── settings.html
+│   └── shutdown.html
+│
 ├── tests/
-│   └── fixtures/
-├── docs/
-│   └── research/
+│   ├── fixtures/
+│   │   ├── chart_preview.html
+│   │   └── schema_v1.sql
+│   │
+│   ├── test_analytics.py
+│   ├── test_automatic_backup_routes.py
+│   ├── test_backup.py
+│   ├── test_backup_policy.py
+│   ├── test_chart_assets.py
+│   ├── test_database.py
+│   ├── test_knowledge.py
+│   ├── test_manual_backup_routes.py
+│   ├── test_restore.py
+│   ├── test_restore_preview.py
+│   ├── test_restore_preview_routes.py
+│   ├── test_restore_routes.py
+│   ├── test_routes.py
+│   ├── test_server_shutdown.py
+│   ├── test_shutdown_routes.py
+│   ├── test_theme_manager.py
+│   └── test_themes.py
+│
 ├── graphify-out/
-├── data/
-├── backups/
-└── packaging/
+│   ├── graph.html
+│   ├── graph.json
+│   ├── GRAPH_REPORT.md
+│   ├── manifest.json
+│   └── vendor/
+│       └── vis-network.min.js
+│
+└── packaging/                        # Reserved for Stage 10
 ```
 
-Personal databases, backups, settings and virtual
-environments must not be committed to version control.
+### Core Modules
+
+| Module | Responsibility |
+| --- | --- |
+| `app.py` | Flask application, routes, validation and page integration |
+| `analytics.py` | Statistical calculations, difficulty-aware goal evaluation and deterministic insights |
+| `database.py` | SQLite management, migrations, CRUD operations, backup policies and guarded restoration |
+| `knowledge.py` | Examination knowledge base loading and validation |
+| `server_runner.py` | Local Waitress server lifecycle and graceful shutdown |
+| `theme_manager.py` | Theme preferences and persistence |
+
+### Local and Generated Files
+
+The project structure intentionally omits virtual environment contents,
+Python bytecode caches, Graphify internal caches and historical graph
+snapshots for readability.
+
+The application database, backup databases and user preferences are
+stored locally and excluded from version control.
+
+All application assets are available offline.
 
 ## 14. Architecture visualization
 
-Open:
-
-    graphify-out/graph.html
+Open: graphify-out/graph.html
 
 Graphify documents module relationships, application data
 flow, analytics, database operations, frontend dependencies
@@ -608,9 +781,9 @@ Do not reuse outdated node or edge counts.
 | 5 | Shared frontend and themes | Complete |
 | 6 | Mock and goal management | Complete |
 | 6.7 | Difficulty-specific goal extension | Complete |
-| 7 | Dashboard | Functional acceptance complete |
-| 8 | Detailed analytics | Next |
-| 9 | Data protection and settings | Pending |
+| 7 | Dashboard | Complete |
+| 8 | Simplified detailed analytics | Complete |
+| 9 | Data protection and settings | Complete |
 | 10 | Windows launcher and packaging | Pending |
 | 11 | Final acceptance and delivery | Pending |
 
@@ -625,11 +798,24 @@ manually verified.
 
 ## 16. Current limitations
 
-- The detailed Analytics page is not implemented.
-- General-purpose backup and restore management is pending.
-- Windows launcher and installer packaging are pending.
-- Personal goal attainment is not statistically calibrated
-  examination performance.
+- Analytics intentionally focuses on overall performance,
+  score trends and difficulty-aware goal progress.
+- Dedicated section-wise, difficulty-wise and institute-wise
+  Analytics views were omitted following the approved Stage 8
+  scope revision.
+- Windows launcher and installer packaging remain pending
+  until Stage 10.
+- Personal goal attainment is not a statistically calibrated
+  measure of examination performance or predicted percentile.
+- Difficulty classifications are manually assigned by the user
+  and are not independently standardized.
+- Analytical reliability depends on the quantity, quality
+  and accuracy of manually entered mock results.
+- Database backups are stored locally and are not encrypted.
+- Protection against device failure requires copying backups
+  to an independent storage location.
+- The application does not provide cloud synchronization,
+  multi-user access or online mock examinations.
 - No personal mock results or default goals are seeded.
 
 ## 17. Development principles

@@ -1,13 +1,25 @@
 # MBA CET Mock Test Tracker — Project Plan
 
-**Version:** 1.1 (planning baseline and approved amendments).
+**Version:** 1.2 (planning baseline, approved amendments and implementation records).
 **Target examination:** MAH MBA/MMS CET 2027.
 **Plan date:** 20 December 2026.
-**Last updated:** 30 December 2026.
-**Project status:** Stages 1–6 and the approved Stage 6.7 extension are implemented and verified. Stage 7 — Dashboard is next.
+**Last updated:** 2 January 2027.
+**Application version:** 0.1.0.
+**Database schema version:** 2.
+**Project status:** Stages 1–9 have completed functional implementation and acceptance. Stage 9 documentation, Graphify regeneration and the final Git checkpoint are pending. Stage 10 — Windows launcher and packaging is next.
+**Automated regression baseline:** 763 passing tests.
 
-> This is the source of truth for building V1. Follow the confirmed scope, formulas, validation rules, page contracts, and acceptance criteria below. Do not introduce features or rewrite decisions without discussing the change. The supplied research snapshot is the evidence base; its external sources have not been independently reverified for this plan.
-> Sections 1–16 preserve the original planning baseline. Where goal-related requirements conflict with the approved difficulty-specific goal amendment, Section 17 takes precedence. All unrelated architectural decisions remain unchanged.
+> This document is the source of truth for building V1.
+> Follow the confirmed scope, formulas, validation rules,
+> page contracts and acceptance criteria.
+> Section 17 takes precedence over the original goal-related
+> requirements. The approved Stage 8 scope revision and
+> subsequent implementation records take precedence over
+> superseded planning requirements.
+> The original research snapshot remains unchanged.
+> Its external sources have not been independently reverified.
+> Do not introduce additional features or change approved
+> decisions without developer approval.
 
 ## Contents
 
@@ -28,6 +40,7 @@
 15. [Testing and acceptance](#15-testing-and-acceptance)
 16. [Risks, deferred features, and review gates](#16-risks-deferred-features-and-review-gates)
 17. [Approved amendment — Difficulty-specific goal profiles](#17-approved-amendment--difficulty-specific-goal-profiles)
+18. [Implementation progress and acceptance](#18-implementation-progress-and-acceptance)
 
 ---
 
@@ -79,17 +92,20 @@ Build a lightweight, personal **offline MBA CET mock result tracker**. The user 
 | Product | Personal, single-user mock result tracker | Confirmed |
 | Scope | Results only; research is internal, not a course or study tracker | Confirmed |
 | Exam | 2027 150-mark format only | Confirmed |
-| Goals | Current goals applied to compatible historical results; keep dated goal versions | Confirmed |
+| Goals | Four independent profiles: General, Easy, Medium and Hard; exact section targets; General fallback; immutable version history | Implemented and verified |
 | Overall analysis | Include all institutes and difficulty levels by default | Confirmed |
-| Section analysis | Actual section marks and personal goals, without difficulty bonuses | Confirmed |
-| Difficulty | Raw primary metrics; optional research-backed matched period comparison | Confirmed |
+| Section analysis | Combined raw section statistics and difficulty-aware evaluation against applicable goals | Implemented and verified |
+| Difficulty | Original raw marks preserved; applicable personal goals, signed gaps and attainment; advanced matched analysis retained in the backend | Implemented and verified |
 | Frontend | Professional layout; six main pages and approved prototypes | Confirmed |
 | Themes | Light, dark, high-contrast light, high-contrast dark | Confirmed |
 | Backend | Python, Flask, SQLite | Agreed plan |
 | Packaging | Option B: standalone Windows application | Confirmed |
-| Windows delivery | PyInstaller one-folder bundle plus Inno Setup; Waitress production server | Proposed technical choices |
-| Backup | Manual, pre-restore, pre-migration, daily changed-data backup; seven automatic copies | Proposed policy |
-| Startup and shutdown | Local launcher, single running instance, explicit exit; optional tray controller | Proposed technical choices |
+| Windows delivery | Standalone PyInstaller one-folder bundle and Inno Setup installer | Planned for Stage 10 |
+| Backup | Manual, pre-restore, pre-migration and daily changed-data backups; retain seven automatic backups | Implemented and verified |
+| Startup and shutdown | Waitress loopback server, explicit application shutdown and terminal shutdown; Windows launcher and single-instance management pending | Partially implemented |
+| Analytics interface | Single consolidated Overall Analytics view with filters, statistics, charts and difficulty-aware goal progress | Implemented and verified |
+| Restore protection | Read-only preview, explicit confirmation, stale-preview rejection, verified recovery backup and rollback | Implemented and verified |
+| Local security | Loopback binding, Host and Origin validation, CSRF protection and serialized request handling | Implemented and verified |
 
 Proposed technical choices are the planning defaults, subject to verification and review. They are not claims that implementation has already been tested.
 
@@ -205,7 +221,9 @@ One process hosts the application. It binds only to the loopback interface, not 
 | database.py | Initialization, schema version, SQL queries, transactions, CRUD, backup/restore | Presentation logic |
 | analytics.py | Pure functions for metrics, matched analysis, deterministic insights | Flask request state, SQL, file access |
 | knowledge.py | JSON loading, validation, typed/structured pattern and rules | Personal data or network access |
-| launch.py | Writable paths, logging, startup, local port, browser launch, instance guard and shutdown | Marks computation |
+| theme_manager.py | Local theme preference validation, storage and persistence | Database records or statistical calculations |
+| server_runner.py | Local Waitress server startup, lifecycle and safe shutdown | Marks computation or presentation logic |
+| launch.py (planned) | Windows launcher, resource paths, per-user writable storage, instance guard, port selection and browser launch | Marks computation or database business logic |
 | templates/ | Accessible display and forms | Business logic or untrusted HTML |
 | static/js/ | Interactive chart and input behavior | Authoritative calculations |
 
@@ -282,6 +300,20 @@ mba_cet_tracker/
 ```
 
 Use a root-level small module structure instead of multiple package layers. The installed app uses a per-user writable data directory; it must not write into bundled resources. Do not commit actual databases, backups, logs, or personal settings into source control. Pin tested dependency versions and preserve required third-party licenses. If a tray feature requires a dependency or another module, add it only after confirming its benefit.
+
+Current project structure following Stage 9 functional acceptance:
+
+Virtual environments, Python bytecode caches, Graphify internal
+caches and historical graph snapshots are omitted for readability.
+
+Local application databases, backup databases and personal
+preferences must remain excluded from version control.
+
+The packaging directory is reserved for Stage 10. No Windows
+launcher, executable bundle or installer has been completed yet.
+
+The installed application must separate read-only bundled
+resources from writable per-user application data.
 
 ## 6. Database and data rules
 
@@ -610,7 +642,7 @@ Implement one shared CSS layout in style.css and design tokens in themes.css. Us
 | GET | /mocks/<id> | Detailed result |
 | GET, POST | /mocks/<id>/edit | Shared form with existing values |
 | POST | /mocks/<id>/delete | Confirm deletion |
-| GET | /analytics | Four tabs and compatible filters |
+| GET | /analytics | Consolidated Overall Analytics with cohort filters, descriptive statistics, score trends and difficulty-aware goal progress |
 | GET, POST | /goals | Current targets, update, history |
 | GET, POST | /settings | Settings and theme persistence |
 | POST | /backup | Create consistent local backup |
@@ -647,7 +679,10 @@ Purpose: understand preparation quickly, combined across every compatible instit
 - Four normalized section bars (0–100% of section maximum) with goal marker and raw average, target, and deficit. Do not display an invented target when none exists.
 - Recent previous-five comparison and consistency when eligible.
 - Priorities sorted by missing marks; display total target gap separately from sum of section deficits.
-- Short useful insights and difficulty mix/availability summary; detailed matching on Analytics.
+- Short deterministic insights, difficulty composition and metric availability summaries.
+- Applicable difficulty-specific goal markers and a separate General reference target.
+- Combined section deficits, improvement priorities and consistency statistics.
+- Advanced difficulty-matched calculations remain available in the analytical engine but do not have a dedicated interface.
 - Default all results, no forced difficulty separation. Dashboard must show when no goals, no mock results, or insufficient data.
 - Add mock button and routes to detailed analysis.
 
@@ -673,8 +708,6 @@ Illustrative UI values from planning: current 115/150, best 123, ten mocks, goal
 - Edit, delete with explicit confirmation; show empty/no-match state.
 - Select two results to compare original totals and four section values side by side, including date/difficulty/provider and current target gaps. Show raw differences only, do not imply calibrated performance ordering across difficulties.
 - No auto-exclusion of low scores.
-
-### 10.5 Analytics (four tabs)
 
 ### 10.5 Analytics
 
@@ -704,20 +737,46 @@ statistics, section priorities, difficulty composition and insights.
 
 ### 10.6 Goals
 
-- Four whole-number targets on the same bounds as actual marks.
-- Display calculated total (max 150) and percent of maximum; no hardcoded prefilled target.
-- Show current section mean and gaps alongside target when data exists.
-- Save as new dated version; current goals update every comparison after redirect.
-- Display prior goal rows, date, each target and total. Old goal versions are reference only.
-- Handle no goals and zero goals safely as defined in section 6.3.
+- Four independent profiles: General, Easy, Medium and Hard.
+- Each profile contains four exact whole-number section targets.
+- Targets use the same maximum marks as the examination sections.
+- Overall target and percentage are calculated automatically.
+- Difficulty-specific targets take precedence over General.
+- Missing difficulty-specific targets use General fallback.
+- Explicit zero targets never trigger fallback.
+- Each save creates a new immutable goal version.
+- Each profile displays its own independent read-only history.
+- Current applicable goals are used when evaluating historical mocks.
+- General statistics include all compatible mock difficulties.
+- Specific profile statistics include only the corresponding difficulty.
+- Missing targets and explicit zero targets remain distinguishable.
+- Goal attainment measures personal target achievement, not
+  statistically calibrated examination ability.
 
 ### 10.7 Settings
 
-- Theme selection, current version, read-only active 2027 pattern summary.
-- Backup now, backup list/date, restore preview, confirm and recover.
-- Display writable personal data path and instructions for copying backups outside the device.
-- Optional opening of data folder and application information through local launcher integration.
-- Do not add network controls, custom formulas, pattern editing, user roles or arbitrary difficulty offsets.
+The Settings page provides:
+
+- Persistent appearance and theme preferences.
+- Application version and database schema version.
+- Read-only examination configuration.
+- Database, backup and preferences file locations.
+- Manual Backup Now action.
+- Managed backup listing.
+- Read-only backup selection and restore preview.
+- Explicit restore confirmation and cancellation.
+- Recovery backup access.
+- Instructions for copying backups outside the device.
+- Explicit application shutdown.
+
+Restore previews compare current and backup record counts,
+applicable goal profiles and saved goal versions.
+
+All destructive operations require appropriate confirmation
+and server-side validation.
+
+Windows launcher integration and operating-system-level
+application controls remain pending until Stage 10.
 
 ## 11. Application lifecycle and offline operation
 
@@ -731,6 +790,22 @@ statistics, section priorities, difficulty composition and insights.
 6. Wait for a local health response identifying this app before opening the default browser; handle browser launch failure by displaying the correct local URL.
 7. Run until explicit exit; close connections and stop accepting requests on shutdown.
 
+**Current implementation — Stage 9.7:**
+
+- The application runs through a local Waitress server.
+- Server binding is restricted to the loopback interface.
+- Requests are checked for valid local Host and Origin information.
+- Application request serialization protects restoration and shutdown.
+- Explicit shutdown is available through Settings.
+- Closing a browser tab does not shut down the application.
+- Terminal shutdown and application restart have been verified.
+- Database records, backups and preferences persist after shutdown.
+
+**Planned Stage 10 launcher sequence:**
+
+The following sequence describes the remaining standalone
+Windows launcher integration.
+
 Optionally implement a small tray controller with Open Dashboard, Backup, Open Data Folder, About and Exit. If a tray dependency or lifecycle complexity proves disproportionate, provide a minimal launcher window/explicit shutdown mechanism as a reviewed alternative. Closing a browser tab is not shutdown. Do not silently leave an unidentifiable server process running.
 
 ### 11.2 Offline runtime and security
@@ -739,36 +814,117 @@ Optionally implement a small tray controller with Open Dashboard, Backup, Open D
 - No CDN, external HTTP requests, analytics/telemetry, fonts, auto-updates or network-bound page content.
 - Only loopback address; never bind publicly. No remote access or login UI.
 - Localhost is not automatically immune to browser-origin attacks. Protect state-changing POST forms using session CSRF token, restrict accepted host/origin as appropriate, validate inputs, escape HTML and safely serialize chart JSON. Keep secret generated locally, not global/fixed.
-- Avoid unsafe file paths: backup and restore only validated managed files or explicitly selected local files; reject traversal, oversized/invalid files, and untrusted content.
+- Restrict backup preview and restoration to validated managed backup files. Reject path traversal, invalid filenames, incompatible databases and non-standalone backup files.
 - No shell execution from user-controlled notes/name/institute, formulas, or filenames.
 - Limit logs to relevant operational errors; avoid full personal marks/notes, cookies, secrets, and external reporting.
 - Local files are not inherently encrypted or protected from other users with OS access. Use ordinary Windows account/folder permissions and optionally copy backups to a trusted drive; do not claim encryption.
 
 ## 12. Backup, restore, and privacy
 
+Status: Implemented and functionally accepted in Stage 9.
+
 ### 12.1 Backup policy
 
 | Type | Behavior |
 |---|---|
-| Manual | Create on request from Settings/tray |
-| Automatic | At most once per local day when app is used and data changed since relevant backup; keep latest seven automatic copies |
-| Pre-restore | Mandatory recovery backup of current valid database |
-| Pre-migration | Backup before schema changes; retain recovery copy |
-| Manual/recovery retention | Never auto-delete unless user explicitly chooses a policy later |
+| Manual | Created explicitly through Settings |
+| Automatic | At most once per local day when eligible database changes occur |
+| Pre-restore | Mandatory verified recovery backup before restoration |
+| Pre-migration | Verified recovery backup before supported schema migration |
+| Automatic retention | Retain the latest seven automatic backups |
+| Manual and recovery retention | Excluded from automatic backup pruning |
 
-Use SQLite's backup API to get a consistent snapshot rather than copying a writable DB blindly. Name backups with date/time and category to avoid overwriting. Verify integrity/schema before reporting success. Keep backups out of installation folder. No cloud sync. Explain that same-device backups do not protect against disk loss.
+Backup implementation requirements:
 
-### 12.2 Restore sequence
+- Use SQLite's backup API to create consistent database snapshots.
+- Preserve committed WAL data where applicable.
+- Generate unique timestamped backup filenames.
+- Validate backup integrity, schema and foreign key consistency.
+- Prevent unnecessary automatic backups of unchanged data.
+- Prevent repeated automatic backups on the same day.
+- Preserve manual, recovery and unrelated files during retention.
+- Prevent incomplete backup files from being reported as successful.
+- Never modify the original database during backup creation.
 
-1. User selects existing backup or a local backup file.
-2. Open it read-only, check SQLite integrity, schema version, required tables/columns, value constraints, pattern IDs, and FK integrity; reject incompatible newer or invalid data.
-3. Preview path, timestamp, record count, institutes and goal versions. Clearly state that existing personal data will be replaced, not merged.
-4. User explicitly confirms.
-5. Quiesce application database writes and close connections; create verified pre-restore recovery backup. If it fails, stop.
-6. Restore via staged/atomic safe replacement or SQLite backup into a controlled destination, avoiding live-file/WAL hazards. Ensure no destructive step if validation fails.
-7. Reopen and validate; on failure recover original database and report outcome. Refresh dashboard only after successful restore.
+### 12.2 Restore preview
 
-Schema migration is explicit and versioned. Unknown higher schema version -> safe error; never drop/recreate tables. Preserve personal data on upgrade and normal uninstall (document where it remains). Uninstall deletion, if ever offered, requires separate explicit action.
+The application provides a read-only preview of a selected
+managed backup.
+
+The preview includes:
+
+- Backup filename, timestamp and size.
+- Current and backup database record counts.
+- Signed differences in institute, mock and goal counts.
+- Independent General, Easy, Medium and Hard goal profiles.
+- Current and backup section targets.
+- Current and backup goal version counts.
+- Explicit distinction between missing and zero targets.
+- Schema compatibility information.
+- Legacy schema migration information where applicable.
+
+Opening a restore preview must not modify the current database,
+modify backup contents or create an automatic backup.
+
+Corrupt, invalid, incompatible and non-standalone backup files
+must be rejected.
+
+### 12.3 Guarded restoration
+
+The restoration sequence is:
+
+1. Select an existing managed backup.
+2. Validate the backup and display the read-only preview.
+3. Present the restore confirmation dialog.
+4. Require explicit destructive-action confirmation.
+5. Verify the confirmation token and preview state.
+6. Reject stale or changed restoration requests.
+7. Serialize database-accessing application requests.
+8. Create and verify a pre-restore recovery backup.
+9. Restore the selected database safely.
+10. Validate the resulting database.
+11. Recover the original state if restoration fails.
+12. Redirect to the application after successful restoration.
+
+Restoration replaces the selected application database state.
+It does not merge records.
+
+Successful restoration preserves the selected backup file.
+
+Repeated submissions and outdated restoration confirmations
+must not cause unintended restoration operations.
+
+### 12.4 Recovery and verification
+
+Recovery requirements:
+
+- Mandatory pre-restore recovery snapshot.
+- Exact verification of restored application records.
+- SQLite integrity and foreign key validation.
+- Recovery from interrupted restoration.
+- Preservation of existing legitimate backup files.
+- Preservation of applicable goal profiles and histories.
+- Safe restoration from a previously generated recovery backup.
+
+Stage 9 acceptance verified restoration between two independent
+database states and recovery back to the original state.
+
+### 12.5 Privacy and storage
+
+- All personal records remain on the local computer.
+- No cloud synchronization or external backup service.
+- Local database and backup files are not encrypted.
+- User preferences are stored locally.
+- Database files, backups and personal preferences are excluded
+  from source control.
+- Users should maintain independent backup copies on another
+  trusted storage device.
+- Same-device backups do not protect against complete device
+  failure or loss.
+
+Windows installation, upgrade and uninstall must preserve
+personal data by default. These packaging-specific guarantees
+remain subject to Stage 10 verification.
 
 ## 13. Windows packaging
 
@@ -877,15 +1033,73 @@ all filters and mathematical eligibility rules are verified,
 all regression tests pass, and production data remains protected.
 
 ### Stage 9 — Data protection and settings
-- Implement backup/restore, retention, settings and safe shutdown.
-- Protect state-changing endpoints and test failed operations.
-- **Done when:** backup/restore recovers known data and failed restore leaves original unchanged.
 
-### Stage 10 — Launcher and packaging
-- Verify single-instance behavior, resource paths, loopback port/health, persistent preferences and explicit exit.
-- Build/test PyInstaller bundle on Windows; create Inno Setup installer; verify install/update/uninstall.
-- Add tray only if its lifecycle is reliable; user can always exit explicitly.
-- **Done when:** clean Windows test machine with no separately installed Python can install, start, use and exit offline; updates preserve data.
+Status: Functional implementation and acceptance completed.
+
+- Stage 9.1: SQLite backup foundation.
+- Stage 9.2: Automatic backup policy and retention.
+- Stage 9.3: Backup selection and read-only restore preview.
+- Stage 9.4: Guarded restoration backend and recovery.
+- Stage 9.5: Restore confirmation and browser integration.
+- Stage 9.6: Settings and manual backup management.
+- Stage 9.7: Local server protection and safe shutdown.
+- Stage 9.8: Final integration and functional acceptance.
+
+Acceptance results:
+
+- All 763 automated tests passed.
+- Backup creation and retention verified.
+- Read-only restore previews verified.
+- Invalid, corrupt and stale restore requests rejected.
+- Exact restoration and recovery verified.
+- All four themes and offline operation verified.
+- Safe server shutdown and restart verified.
+- Database integrity and foreign key checks passed.
+- Production database, settings and existing backups remained unchanged.
+
+Remaining closure activities:
+
+- Final documentation synchronization.
+- Graphify regeneration and review.
+- Final Git checkpoint and push.
+
+### Stage 10 — Windows launcher and packaging
+
+Status: Pending.
+
+Objective:
+
+Provide a standalone Windows application that does not require
+the end user to install Python or manually start a web server.
+
+Planned implementation:
+
+- Separate bundled resources from per-user writable data.
+- Establish reliable application startup and logging.
+- Implement single-instance protection.
+- Implement safe loopback port selection and conflict handling.
+- Verify application identity and readiness before browser launch.
+- Handle browser-launch and startup failures safely.
+- Integrate the existing Waitress server and shutdown mechanism.
+- Create a PyInstaller one-folder executable bundle.
+- Create an Inno Setup Windows installer.
+- Verify installation and execution without a separate Python installation.
+- Verify completely offline operation.
+- Verify update, reinstall and uninstall behavior.
+- Preserve personal records, preferences and backups.
+
+Packaging-specific dependencies shall be introduced only when
+required and approved.
+
+A tray controller remains optional and is not a mandatory
+release requirement.
+
+**Done when:** the standalone application can be installed,
+started, used, restarted and safely stopped on a supported
+Windows machine without separately installed Python.
+
+Application updates and normal uninstallation must preserve
+personal data.
 
 ### Stage 11 — Final acceptance and delivery
 - Run full automated suite, inspect all pages and four themes at desktop and narrow widths.
@@ -903,6 +1117,44 @@ all regression tests pass, and production data remains protected.
 | test_knowledge.py | Valid supplied snapshot, missing/invalid JSON, missing source reference, duplicate ID, wrong section count/sum, disabled benchmarks |
 | test_analytics.py | Worked 5-mock fixture; 0/1/2/3/4/5/9/10/23/24 result gates; zero goals; unset goals; ties; identical marks SD 0; mixed composition; insufficient overlap; 2 eligible groups; coverage threshold; no arbitrary adjustments |
 | test_routes.py | Forms, CSRF, invalid route IDs, GET not destructive, filter/date/range semantics, success redirects, theme persistence, current goals and history, empty states, restore failure |
+| test_backup.py | Consistent SQLite snapshots, unique filenames, validation and source preservation |
+| test_backup_policy.py | Automatic backup eligibility, daily limits, retention and safe pruning |
+| test_automatic_backup_routes.py | Application integration of automatic backup creation |
+| test_restore_preview.py | Standalone backup validation and read-only record comparison |
+| test_restore_preview_routes.py | Backup selection, preview rendering and invalid selection protection |
+| test_restore.py | Guarded restoration, exact recovery and rollback |
+| test_restore_routes.py | Restore confirmation, CSRF protection, stale tokens and refresh safety |
+| test_manual_backup_routes.py | Manual backup creation, success redirects and failure handling |
+| test_shutdown_routes.py | Shutdown confirmation, local request protection and shutdown state |
+| test_server_shutdown.py | Actual Waitress server startup and graceful shutdown |
+
+### Current automated regression baseline
+
+| Development milestone | Passing tests |
+|---|---:|
+| Stage 6 | 451 |
+| Stage 6.7 | 568 |
+| Stage 7 | 610 |
+| Stage 8 | 640 |
+| Stage 9.1 | 652 |
+| Stage 9.2 | 670 |
+| Stage 9.3 | 695 |
+| Stage 9.4 | 718 |
+| Stage 9.5 | 738 |
+| Stage 9.6 | 750 |
+| Stage 9.7 | 763 |
+| Stage 9.8 | 763 |
+
+All 763 automated tests passed at the Stage 9.8 acceptance gate.
+
+Future implementation must retain existing regression coverage
+unless a previously approved requirement has intentionally changed.
+
+All database mutation and restoration tests must operate on
+isolated temporary databases.
+
+Production databases, settings and backups must never be used
+as destructive test fixtures.
 
 Tests use synthetic fixtures and temporary databases, not the user's data. No external network. Compare float results with tolerance, check display rounding separately. Include explicit check that goals updated later do not alter stored mock rows. Verify previous-five versus current-five comparison uses non-overlapping records and matched 12+12 uses the latest 24 chronologically.
 
@@ -1319,3 +1571,149 @@ are required specifically for the goal-profile amendment.
 
 Graphify regeneration and the final Git checkpoint shall be
 completed before Stage 7 begins.
+
+---
+
+## 18. Implementation progress and acceptance
+
+### 18.1 Development status
+
+| Stage | Description | Status |
+|---|---|---|
+| 1 | Project initialization | Completed |
+| 2 | SQLite database foundation | Completed |
+| 3 | Knowledge base integration | Completed |
+| 4 | Research-based analytics engine | Completed |
+| 5 | Responsive interface and themes | Completed |
+| 6 | Mock and goal management | Completed |
+| 6.7 | Difficulty-specific goal profiles | Completed |
+| 7 | Combined performance dashboard | Completed |
+| 8 | Consolidated Analytics interface | Completed |
+| 9 | Backup, restoration, settings and safe shutdown | Functionally accepted |
+| 10 | Windows launcher and packaging | Pending |
+| 11 | Final acceptance and delivery | Pending |
+
+### 18.2 Stage 7 acceptance
+
+The Dashboard implementation provides:
+
+- Combined performance across all compatible mocks.
+- Current and historical performance summaries.
+- Difficulty-aware goal evaluation.
+- Raw score and moving-average charts.
+- Applicable target markers and General reference goals.
+- Section performance, deficits and improvement priorities.
+- Consistency statistics and difficulty composition.
+- Deterministic insights.
+- Empty and insufficient-data states.
+
+All 610 automated tests passed.
+
+### 18.3 Stage 8 acceptance and scope revision
+
+The developer approved a simplified Analytics interface
+to avoid unnecessary interface complexity.
+
+Implemented:
+
+- Shared Analytics filters.
+- Overall descriptive statistics.
+- Score trends and moving averages.
+- Difficulty-aware goal progress.
+- Goal coverage, signed gaps and attainment.
+
+Intentionally skipped:
+
+- Stage 8.4.
+- Stage 8.5.
+- Stage 8.6.
+- Stage 8.7.
+
+Separate section, difficulty, difficulty-matched and institute
+analytics interfaces are not required for V1.
+
+Existing analytical backend functions remain preserved.
+
+All 640 automated tests passed.
+
+### 18.4 Stage 9 functional acceptance
+
+Stage 9.8 completed on 2 January 2027.
+
+Final regression baseline: 763 passing automated tests.
+
+Verified functionality:
+
+- Manual backups.
+- Automatic changed-data backups.
+- Seven-backup automatic retention.
+- Read-only restore previews.
+- Exact independent goal profile comparison.
+- Corrupt and incompatible backup rejection.
+- Explicit restore confirmation.
+- Stale restoration protection.
+- Mandatory verified recovery backups.
+- Guarded restoration and recovery.
+- Persistent settings.
+- Local server request protection.
+- Safe shutdown and restart.
+- Fully offline operation.
+- Responsive and keyboard-accessible interfaces.
+
+Final isolated database verification:
+
+| Verification | Result |
+|---|---|
+| Schema version | 2 |
+| SQLite integrity | OK |
+| Foreign key violations | 0 |
+| Institute records | 2 |
+| Mock records | 2 |
+| Goal versions | 5 |
+| Exact State B restoration | PASS |
+| State A recovery snapshot | PASS |
+| State B recovery snapshot | PASS |
+| Original backup preservation | PASS |
+| Legitimate backup validation | PASS |
+| Automatic retention | PASS |
+| No incomplete backups | PASS |
+| Production and previous data protection | PASS |
+
+The initial final database verification identified that the
+temporary database was still in State A.
+
+The developer subsequently completed restoration from the
+verified State B recovery snapshot.
+
+Final verification confirmed exact State B restoration and
+the preservation of both recovery snapshots.
+
+No production data was modified.
+
+### 18.5 Current technical baseline
+
+- Application version: 0.1.0.
+- Database schema version: 2.
+- Application tables: institutes, mock_tests and goals.
+- Automated tests: 763 passing.
+- Goal profiles: General, Easy, Medium and Hard.
+- Themes: Light, Dark, High Contrast Light and High Contrast Dark.
+- Runtime server: Waitress.
+- Storage: SQLite.
+- Runtime operation: Completely offline.
+- Distribution target: Standalone Windows application.
+
+### 18.6 Remaining work
+
+- Complete Stage 9 documentation and Graphify checkpoint.
+- Complete Stage 9 Git commit and push.
+- Implement the Windows launcher.
+- Implement packaging and installer configuration.
+- Verify clean-machine installation.
+- Verify update, reinstall and uninstall behavior.
+- Complete final application acceptance.
+- Deliver the standalone Windows installer.
+
+The application must not be described as a completed
+standalone Windows product until Stages 10 and 11 pass
+their mandatory acceptance requirements.

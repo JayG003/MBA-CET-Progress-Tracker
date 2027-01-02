@@ -2,7 +2,10 @@
 
 {% block content %}
 
-    <section class="panel" aria-labelledby="appearance-title">
+<div class="detail-layout">
+
+    <section class="panel"
+             aria-labelledby="appearance-title">
 
         <h2 id="appearance-title">Appearance</h2>
 
@@ -20,5 +23,310 @@
         </p>
 
     </section>
+
+    <section class="panel"
+             aria-labelledby="settings-backups-heading">
+
+        <h2 id="settings-backups-heading">
+            Data backups
+        </h2>
+
+        {% if manual_backup_notice %}
+
+            <div id="manual-backup-success"
+                 role="status">
+
+                <p>
+                    <strong>
+                        Manual backup created and verified successfully.
+                    </strong>
+                </p>
+
+                <p class="restore-backup-name">
+                    {{ manual_backup_notice }}
+                </p>
+
+                <a class="button-secondary"
+                   href="{{ url_for('backup_preview_page', backup=manual_backup_notice) }}">
+                    Preview this backup
+                </a>
+
+            </div>
+
+        {% endif %}
+
+        <p>
+            Create a verified snapshot of your mock results,
+            institutes and goal history.
+        </p>
+
+        <form id="manual-backup-form"
+              method="post"
+              action="{{ url_for('create_manual_backup') }}"
+              class="form-actions">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <button id="manual-backup-button"
+                    class="button-primary"
+                    type="submit">
+                Backup Now
+            </button>
+
+            <a id="settings-backups-link"
+               class="button-secondary"
+               href="{{ url_for('backup_preview_page') }}">
+                View backups
+            </a>
+
+        </form>
+
+        <p class="muted">
+            Up to seven automatic backups are retained.
+            Manual and recovery backups are not removed
+            by automatic retention.
+        </p>
+
+    </section>
+
+    <section class="panel"
+             aria-labelledby="settings-storage-heading">
+
+        <h2 id="settings-storage-heading">
+            Personal data locations
+        </h2>
+
+        <dl class="detail-metadata settings-paths">
+
+            <div>
+
+                <dt>Database file</dt>
+
+                <dd id="settings-database-path">
+                    {{ database_path }}
+                </dd>
+
+            </div>
+
+            <div>
+
+                <dt>Backup folder</dt>
+
+                <dd id="settings-backups-path">
+                    {{ backups_path }}
+                </dd>
+
+            </div>
+
+            <div>
+
+                <dt>Preferences file</dt>
+
+                <dd id="settings-preferences-path">
+                    {{ preferences_path }}
+                </dd>
+
+            </div>
+
+        </dl>
+
+        <h3>External backup storage</h3>
+
+        <p>
+            Copy a verified backup file from the backup folder
+            to an external drive or another trusted storage
+            location. Keep its original filename.
+
+            Do not copy the live database while the
+            application is running.
+        </p>
+
+        <p>
+            To use an external backup, copy it back into the
+            backup folder without overwriting another file,
+            then select it in View backups.
+
+            Theme preferences are stored separately and are
+            not included in database backups.
+        </p>
+
+    </section>
+
+    <section class="panel"
+             aria-labelledby="settings-about-heading">
+
+        <h2 id="settings-about-heading">
+            Application information
+        </h2>
+
+        <dl class="detail-metadata">
+
+            <div>
+
+                <dt>Application version</dt>
+
+                <dd id="settings-version">{{ version }}</dd>
+
+            </div>
+
+            <div>
+
+                <dt>Database schema version</dt>
+
+                <dd id="settings-schema-version">{{ schema_version }}</dd>
+
+            </div>
+
+            <div>
+
+                <dt>Configured examination</dt>
+
+                <dd id="settings-exam-year">
+                    MAH MBA/MMS CET {{ exam_pattern.exam_year }}
+                </dd>
+
+            </div>
+
+            <div>
+
+                <dt>Maximum marks</dt>
+
+                <dd id="settings-max-marks">{{ exam_pattern.value.marks }}</dd>
+
+            </div>
+
+            <div>
+
+                <dt>Questions</dt>
+
+                <dd id="settings-questions">{{ exam_pattern.value.questions }}</dd>
+
+            </div>
+
+            <div>
+
+                <dt>Duration</dt>
+
+                <dd id="settings-duration">
+                    {{ exam_pattern.value.minutes }} minutes
+                </dd>
+
+            </div>
+
+        </dl>
+
+        <div class="table-scroll"
+             role="region"
+             aria-label="Configured examination section maxima"
+             tabindex="0">
+
+            <table class="history-table">
+
+                <thead>
+
+                    <tr>
+
+                        <th scope="col">Section</th>
+
+                        <th scope="col">Maximum marks</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for section, maximum in section_maxima.items() %}
+
+                        <tr>
+
+                            <th scope="row">{{ section }}</th>
+
+                            <td id="settings-pattern-{{ section|lower }}">{{ maximum }}</td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <p class="muted">
+            Examination information is read-only and comes
+            from the bundled knowledge base.
+
+            Research last verified: {{ exam_pattern.last_verified }}.
+        </p>
+
+    </section>
+
+    <section class="panel"
+             aria-labelledby="settings-exit-heading">
+
+        <h2 id="settings-exit-heading">
+            Exit application
+        </h2>
+
+        <p>
+            Closing a browser tab does not stop
+            the local application.
+            Save any unfinished forms before exiting.
+        </p>
+
+        {% if not shutdown_available %}
+
+            <p class="muted">
+                Exit using the server terminal
+                in this mode.
+            </p>
+
+        {% endif %}
+
+        <form id="shutdown-form"
+              method="post"
+              action="{{ url_for('shutdown_application') }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <p>
+                <label for="confirm-exit">
+
+                    <input id="confirm-exit"
+                           type="checkbox"
+                           name="confirm_exit"
+                           value="yes"
+                           required
+                           {% if not shutdown_available %}
+                               disabled
+                           {% endif %}>
+
+                    I want to stop the local application.
+
+                </label>
+            </p>
+
+            <button class="button-secondary"
+                    type="submit"
+                    id="shutdown-button"
+                    {% if not shutdown_available %}
+                        disabled
+                    {% endif %}>
+
+                Exit application
+
+            </button>
+
+        </form>
+
+    </section>
+
+</div>
 
 {% endblock %}

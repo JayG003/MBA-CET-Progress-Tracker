@@ -1,6 +1,12 @@
 import sqlite3
 import tempfile
-from contextlib import closing
+import hashlib
+import json
+import re
+
+from threading import Lock
+from time import monotonic
+from contextlib import closing, contextmanager
 from pathlib import Path
 from datetime import date, datetime, timezone
 from collections.abc import Mapping
@@ -31,11 +37,48 @@ def normalize_institute_name(name):
 
     return " ".join(name.split()).casefold()
 
+def connect_db(
+    db_path,
+    *,
+    read_only=False,
+    immutable=False,
+    must_exist=False
+):
 
-def connect_db(db_path):
-    conn = sqlite3.connect(db_path)
+    if immutable and not read_only:
+        raise ValueError(
+            "Immutable connections must be read-only."
+        )
+
+    if read_only:
+
+        path = Path(db_path).resolve()
+
+        uri = path.as_uri() + "?mode=ro"
+
+        if immutable:
+            uri += "&immutable=1"
+
+        conn = sqlite3.connect(
+            uri,
+            uri=True
+        )
+
+    elif must_exist:
+
+        path = Path(db_path).resolve()
+
+        conn = sqlite3.connect(
+            path.as_uri() + "?mode=rw",
+            uri=True
+        )
+
+    else:
+
+        conn = sqlite3.connect(db_path)
 
     try:
+
         conn.row_factory = sqlite3.Row
 
         conn.create_function(
@@ -45,14 +88,17 @@ def connect_db(db_path):
             deterministic=True
         )
 
-        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute(
+            "PRAGMA foreign_keys = ON"
+        )
 
     except Exception:
+
         conn.close()
+
         raise
 
     return conn
-
 
 def _validate_pattern(pattern_id, section_maxima):
     if pattern_id != "pattern2027":
@@ -857,3 +903,1067 @@ def list_goal_versions(
         pattern_id,
         goal_scope
     ).fetchall()
+
+def _validate_backup_records(
+    conn,
+    version,
+    section_maxima
+):
+    """Check application values separately from SQLite integrity checks."""
+
+    try:
+
+        for row in conn.execute(
+            "SELECT id, name FROM institutes"
+        ):
+
+            if (
+                row["id"] < 1
+                or not normalize_institute_name(
+                    row["name"]
+                )
+                or len(row["name"])
+                > MAX_INSTITUTE_NAME_LENGTH
+            ):
+
+                raise ValueError(
+                    "Invalid institute."
+                )
+
+        for row in conn.execute(
+            "SELECT * FROM mock_tests"
+        ):
+
+            if row["id"] < 1:
+
+                raise ValueError(
+                    "Invalid mock ID."
+                )
+
+            _validate_mock_data(
+                conn,
+                dict(row),
+                section_maxima,
+                confirm_format=True
+            )
+
+        for row in conn.execute(
+            "SELECT * FROM goals"
+        ):
+
+            if row["id"] < 1:
+
+                raise ValueError(
+                    "Invalid goal ID."
+                )
+
+            _validate_pattern(
+                row["pattern_id"],
+                section_maxima
+            )
+
+            _validate_scores(
+                dict(row),
+                section_maxima,
+                "target"
+            )
+
+            if version == SCHEMA_VERSION:
+
+                _validate_goal_scope(
+                    row["goal_scope"]
+                )
+
+    except ValueError as exc:
+
+        raise RuntimeError(
+            "Backup contains invalid application data."
+        ) from exc
+
+def _backup_file_state(path):
+    # A managed snapshot cannot depend on a non-empty external journal.
+    for suffix in ("-wal", "-journal"):
+        sidecar = Path(str(path) + suffix)
+
+        if sidecar.is_symlink() or (
+            sidecar.exists()
+            and (not sidecar.is_file() or sidecar.stat().st_size > 0)
+        ):
+            raise RuntimeError("Backup is not a standalone database file.")
+
+    stat = path.stat()
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+
+
+@contextmanager
+def _read_backup_snapshot(path):
+    path = Path(path).resolve()
+    before = _backup_file_state(path)
+
+    # Legacy migration backups may retain WAL mode, although all committed
+    # pages are in the backup itself. Immutable reads create no sidecars.
+    with closing(connect_db(path, read_only=True, immutable=True)) as conn:
+        conn.execute("BEGIN")
+        yield conn
+
+    if _backup_file_state(path) != before:
+        raise RuntimeError("Backup changed during verification.")
+
+
+def _validate_backup_connection(conn, *, pattern_id, section_maxima):
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+
+    if version not in (1, SCHEMA_VERSION):
+        raise RuntimeError(f"Unsupported backup schema version: {version}")
+
+    schema = _build_schema(pattern_id, section_maxima, version=version)
+    _validate_schema(conn, schema)
+    _validate_backup_records(conn, version, section_maxima)
+
+    summary = {"schema_version": version}
+
+    for table in ("institutes", "mock_tests", "goals"):
+        summary[table] = conn.execute(
+            f"SELECT COUNT(*) FROM {table}"
+        ).fetchone()[0]
+
+    return summary
+
+
+def validate_backup(backup_path, *, pattern_id, section_maxima):
+    """Validate a standalone snapshot without migrating or changing it."""
+    path = Path(backup_path).resolve()
+
+    if not path.is_file():
+        raise FileNotFoundError(f"Backup file not found: {path}")
+
+    with _read_backup_snapshot(path) as conn:
+        return _validate_backup_connection(
+            conn, pattern_id=pattern_id, section_maxima=section_maxima
+        )
+
+def backup_db(
+    db_path,
+    *,
+    pattern_id,
+    section_maxima,
+    backup_dir=None,
+    category="manual",
+    now=None
+):
+    """Create and verify a standalone backup of the current database."""
+
+    if category not in (
+        "manual",
+        "automatic",
+        "pre-restore"
+    ):
+
+        raise ValueError(
+            "Invalid backup category."
+        )
+
+    source_path = Path(db_path).resolve()
+
+    if not source_path.is_file():
+
+        raise FileNotFoundError(
+            f"Database file not found: {source_path}"
+        )
+
+    _validate_pattern(
+        pattern_id,
+        section_maxima
+    )
+
+    stamp = _backup_time(now).astimezone(
+        timezone.utc
+    ).strftime(
+        "%Y-%m-%d_%H%M%S"
+    )
+
+    directory = backup_directory(
+        source_path,
+        backup_dir
+    )
+
+    directory.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    with tempfile.NamedTemporaryFile(
+        prefix=f"{category}_{stamp}_",
+        suffix=".tmp",
+        dir=directory,
+        delete=False
+    ) as temporary:
+
+        staged_path = Path(temporary.name)
+
+    backup_path = staged_path.with_suffix(".db")
+
+    deadline = monotonic() + 5.0
+
+    def check_progress(status, remaining, total):
+
+        if (
+            status in (
+                sqlite3.SQLITE_BUSY,
+                sqlite3.SQLITE_LOCKED
+            )
+            and monotonic() >= deadline
+        ):
+
+            raise sqlite3.OperationalError(
+                "Database is locked; backup could not finish."
+            )
+
+    try:
+
+        with closing(
+            connect_db(
+                source_path,
+                read_only=True
+            )
+        ) as source:
+
+            with closing(
+                connect_db(staged_path)
+            ) as destination:
+
+                source.backup(
+                    destination,
+                    pages=128,
+                    progress=check_progress,
+                    sleep=0.05
+                )
+
+                # A published backup must be a standalone SQLite file.
+
+                mode = destination.execute(
+                    "PRAGMA journal_mode=DELETE"
+                ).fetchone()[0]
+
+                if mode.lower() != "delete":
+
+                    raise RuntimeError(
+                        "Could not finalize standalone backup."
+                    )
+
+        summary = validate_backup(
+            staged_path,
+            pattern_id=pattern_id,
+            section_maxima=section_maxima
+        )
+
+        if summary["schema_version"] != SCHEMA_VERSION:
+
+            raise RuntimeError(
+                "New backups require the current database schema."
+            )
+
+        if backup_path.exists():
+
+            raise FileExistsError(
+                f"Backup already exists: {backup_path}"
+            )
+
+        staged_path.rename(backup_path)
+
+        return backup_path
+
+    finally:
+
+        staged_path.unlink(missing_ok=True)
+
+        for suffix in (
+            "-wal",
+            "-shm",
+            "-journal"
+        ):
+
+            Path(
+                str(staged_path) + suffix
+            ).unlink(missing_ok=True)
+
+AUTOMATIC_BACKUP_LIMIT = 7
+
+_AUTOMATIC_BACKUP_LOCK = Lock()
+
+
+_BACKUP_FILENAME = re.compile(
+    r"(manual|automatic|pre-restore|pre-migration)_"
+    r"(\d{4}-\d{2}-\d{2}_\d{6})_"
+    r"[a-z0-9_]{8}\.db"
+)
+
+
+def backup_directory(
+    db_path,
+    backup_dir=None
+):
+    """Resolve the managed directory without creating it."""
+
+    if backup_dir is not None:
+
+        return Path(backup_dir).resolve()
+
+    root = Path(db_path).resolve().parent
+
+    if root.name == "data":
+
+        root = root.parent
+
+    return root / "backups"
+
+
+def _backup_time(now=None):
+
+    if now is None:
+
+        return datetime.now().astimezone()
+
+    if (
+        not isinstance(now, datetime)
+        or now.utcoffset() is None
+    ):
+
+        raise ValueError(
+            "Backup time must include a timezone."
+        )
+
+    return now
+
+
+def list_backups(directory):
+    """List recognized backup filenames; this is not integrity validation."""
+
+    directory = Path(directory).resolve()
+
+    if not directory.exists():
+
+        return []
+
+    items = []
+
+    for path in directory.iterdir():
+
+        match = _BACKUP_FILENAME.fullmatch(
+            path.name
+        )
+
+        if (
+            match is None
+            or path.is_symlink()
+            or not path.is_file()
+        ):
+
+            continue
+
+        try:
+
+            created = datetime.strptime(
+                match.group(2),
+                "%Y-%m-%d_%H%M%S"
+            ).replace(
+                tzinfo=timezone.utc
+            )
+
+            stat = path.stat()
+
+        except (ValueError, FileNotFoundError):
+
+            continue
+
+        item = {
+            "name": path.name,
+            "path": path,
+            "category": match.group(1),
+            "created_at": created,
+            "size_bytes": stat.st_size
+        }
+
+        items.append((
+            created,
+            stat.st_mtime_ns,
+            path.name,
+            item
+        ))
+
+    items.sort(
+        key=lambda row: row[:3],
+        reverse=True
+    )
+
+    return [
+        row[3]
+        for row in items
+    ]
+
+
+def _current_backup_is_valid(
+    path,
+    *,
+    pattern_id,
+    section_maxima
+):
+
+    try:
+
+        summary = validate_backup(
+            path,
+            pattern_id=pattern_id,
+            section_maxima=section_maxima
+        )
+
+        return (
+            summary["schema_version"]
+            == SCHEMA_VERSION
+        )
+
+    except (
+        sqlite3.Error,
+        OSError,
+        RuntimeError,
+        ValueError
+    ):
+
+        return False
+
+
+def _digest_connection(conn, version):
+    digest = hashlib.sha256()
+    count = 0
+
+    digest.update(f"schema:{version}\n".encode("utf-8"))
+
+    for table in ("institutes", "mock_tests", "goals"):
+        digest.update(f"{table}\n".encode("utf-8"))
+
+        for row in conn.execute(f"SELECT * FROM {table} ORDER BY id"):
+            encoded = json.dumps(
+                dict(row), sort_keys=True, ensure_ascii=True,
+                separators=(",", ":"), allow_nan=False
+            )
+
+            digest.update(encoded.encode("utf-8") + b"\n")
+            count += 1
+
+    return digest.hexdigest(), count
+
+
+def _snapshot_digest(path, *, backup=False):
+    """Hash committed logical records, independent of SQLite file layout."""
+    reader = (
+        _read_backup_snapshot(path)
+        if backup
+        else closing(connect_db(path, read_only=True))
+    )
+
+    with reader as conn:
+        if not backup:
+            conn.execute("BEGIN")
+
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+
+        if version != SCHEMA_VERSION:
+            raise RuntimeError("Automatic backup requires the current schema.")
+
+        return _digest_connection(conn, version)
+
+
+def _prune_automatic_backups(
+    directory,
+    *,
+    pattern_id,
+    section_maxima
+):
+    """Keep seven verified automatic backups; never prune other categories."""
+
+    valid = []
+
+    for item in list_backups(directory):
+
+        if item["category"] != "automatic":
+
+            continue
+
+        if _current_backup_is_valid(
+            item["path"],
+            pattern_id=pattern_id,
+            section_maxima=section_maxima
+        ):
+
+            valid.append(
+                item["path"]
+            )
+
+    for path in valid[AUTOMATIC_BACKUP_LIMIT:]:
+
+        path.unlink()
+
+
+def maybe_create_automatic_backup(
+    db_path,
+    *,
+    pattern_id,
+    section_maxima,
+    backup_dir=None,
+    now=None
+):
+    """Make a daily automatic backup only if committed data changed."""
+
+    moment = _backup_time(now)
+
+    local_zone = (
+        None
+        if now is None
+        else moment.tzinfo
+    )
+
+    today = moment.astimezone(
+        local_zone
+    ).date()
+
+    source = Path(db_path).resolve()
+
+    if not source.is_file():
+
+        raise FileNotFoundError(
+            f"Database file not found: {source}"
+        )
+
+    _validate_pattern(
+        pattern_id,
+        section_maxima
+    )
+
+    directory = backup_directory(
+        source,
+        backup_dir
+    )
+
+    with _AUTOMATIC_BACKUP_LOCK:
+
+        latest = None
+
+        for item in list_backups(directory):
+
+            today_automatic = (
+                item["category"] == "automatic"
+
+                and item["created_at"].astimezone(
+                    local_zone
+                ).date() == today
+            )
+
+            if (
+                latest is not None
+                and not today_automatic
+            ):
+
+                continue
+
+            if not _current_backup_is_valid(
+                item["path"],
+                pattern_id=pattern_id,
+                section_maxima=section_maxima
+            ):
+
+                continue
+
+            if today_automatic:
+
+                return None
+
+            if latest is None:
+
+                latest = item["path"]
+
+        fingerprint, count = _snapshot_digest(
+            source
+        )
+
+        if latest is not None:
+
+            previous, _ = _snapshot_digest(
+                latest, backup=True
+            )
+
+            if fingerprint == previous:
+
+                return None
+
+        elif count == 0:
+
+            # Fresh, unused database:
+            # no personal records to protect yet.
+
+            return None
+
+        path = backup_db(
+            source,
+            pattern_id=pattern_id,
+            section_maxima=section_maxima,
+            backup_dir=directory,
+            category="automatic",
+            now=moment
+        )
+
+        # Prune only after a new verified backup
+        # has been published.
+
+        _prune_automatic_backups(
+            directory,
+            pattern_id=pattern_id,
+            section_maxima=section_maxima
+        )
+
+        return path
+
+
+class InvalidBackupError(ValueError):
+    """The selected backup cannot be safely previewed."""
+
+
+def resolve_backup_selection(directory, filename):
+    """Resolve a managed filename, not a user-supplied filesystem path."""
+    if not isinstance(filename, str):
+        raise ValueError("Invalid backup filename.")
+
+    match = _BACKUP_FILENAME.fullmatch(filename)
+
+    if match is None:
+        raise ValueError("Invalid backup filename.")
+
+    try:
+        datetime.strptime(match.group(2), "%Y-%m-%d_%H%M%S")
+    except ValueError:
+        raise ValueError("Invalid backup filename.") from None
+
+    directory = Path(directory).resolve()
+
+    for item in list_backups(directory):
+        if item["name"] == filename:
+            path = directory / filename
+
+            if path.is_symlink() or path.resolve() != path:
+                break
+
+            return item
+
+    raise FileNotFoundError("Selected backup not found.")
+
+
+def _preview_goal_profiles(conn, version, pattern_id):
+    profiles = {}
+
+    for scope in GOAL_SCOPES:
+        if version == 1:
+            if scope == "General":
+                rows = conn.execute("""
+                    SELECT *
+                    FROM goals
+                    WHERE pattern_id = ?
+                    ORDER BY effective_at DESC, id DESC
+                """, (pattern_id,)).fetchall()
+            else:
+                rows = []
+        else:
+            rows = list_goal_versions(conn, pattern_id, goal_scope=scope)
+
+        targets = None
+
+        if rows:
+            targets = {
+                code.lower(): rows[0][f"{code.lower()}_target"]
+                for code in SECTIONS
+            }
+
+        profiles[scope] = {
+            "versions": len(rows),
+            "targets": targets,
+            "total": None if targets is None else sum(targets.values()),
+            "effective_at": None if not rows else rows[0]["effective_at"],
+        }
+
+    return profiles
+
+
+def _preview_snapshot(conn, *, pattern_id, section_maxima):
+    summary = _validate_backup_connection(
+        conn, pattern_id=pattern_id, section_maxima=section_maxima
+    )
+
+    version = summary["schema_version"]
+
+    summary["profiles"] = _preview_goal_profiles(conn, version, pattern_id)
+    summary["fingerprint"], _ = _digest_connection(conn, version)
+
+    return summary
+
+
+def preview_restore(
+    db_path, filename, *, pattern_id, section_maxima, backup_dir=None
+):
+    """Compare the live records and a verified backup without replacing data."""
+    source = Path(db_path).resolve()
+    directory = backup_directory(source, backup_dir)
+
+    # Prevent automatic retention from pruning the selected file during preview.
+    with _AUTOMATIC_BACKUP_LOCK:
+        selected = resolve_backup_selection(directory, filename)
+
+        if not source.is_file():
+            raise RuntimeError("Current database is unavailable.")
+
+        if selected["path"].samefile(source):
+            raise ValueError("The current database is not a backup.")
+
+        try:
+            with _read_backup_snapshot(selected["path"]) as conn:
+                snapshot = _preview_snapshot(
+                    conn, pattern_id=pattern_id, section_maxima=section_maxima
+                )
+
+        except (sqlite3.Error, OSError, RuntimeError, ValueError, TypeError) as error:
+            raise InvalidBackupError(
+                "Selected backup is invalid, incompatible, or not standalone."
+            ) from error
+
+        with closing(connect_db(source, read_only=True)) as conn:
+            conn.execute("BEGIN")
+
+            current = _preview_snapshot(
+                conn, pattern_id=pattern_id, section_maxima=section_maxima
+            )
+
+            if current["schema_version"] != SCHEMA_VERSION:
+                raise RuntimeError("Current database schema is incompatible.")
+
+        return {
+            "backup": selected,
+            "current": current,
+            "snapshot": snapshot,
+            "changes": {
+                table: snapshot[table] - current[table]
+                for table in ("institutes", "mock_tests", "goals")
+            },
+            "migration_required": snapshot["schema_version"] != SCHEMA_VERSION,
+        }
+
+class RestoreConflictError(ValueError):
+    """The confirmed preview no longer describes the selected records."""
+
+
+class RestoreFailedError(RuntimeError):
+    """Restoration did not complete; retain any verified recovery snapshot."""
+
+    def __init__(self, recovery_path=None):
+
+        super().__init__(
+            "Database restoration did not complete."
+        )
+
+        self.recovery_path = recovery_path
+
+def _replace_restore_records(current, staged):
+
+    for table in (
+        "mock_tests",
+        "goals",
+        "institutes"
+    ):
+
+        current.execute(
+            f"DELETE FROM {table}"
+        )
+
+    for table in (
+        "institutes",
+        "mock_tests",
+        "goals"
+    ):
+
+        rows = staged.execute(
+            f"SELECT * FROM {table} ORDER BY id"
+        )
+
+        placeholders = ", ".join(
+            "?"
+            for _ in rows.description
+        )
+
+        current.executemany(
+            f"INSERT INTO {table} VALUES ({placeholders})",
+            rows
+        )
+
+def restore_db(
+    db_path,
+    filename,
+    *,
+    pattern_id,
+    section_maxima,
+    expected_current_fingerprint,
+    expected_backup_fingerprint,
+    confirm_restore=False,
+    backup_dir=None
+):
+    """Replace application records atomically after a confirmed preview.
+
+    Call with application writes quiesced. SQLite also reserves the live
+    writer for the entire recovery-backup and replacement transaction.
+    """
+
+    if confirm_restore is not True:
+
+        raise ValueError(
+            "Explicit restore confirmation is required."
+        )
+
+    for fingerprint in (
+        expected_current_fingerprint,
+        expected_backup_fingerprint
+    ):
+
+        if (
+            not isinstance(fingerprint, str)
+            or not re.fullmatch(
+                r"[0-9a-f]{64}",
+                fingerprint
+            )
+        ):
+
+            raise ValueError(
+                "A valid restore preview is required."
+            )
+
+    _validate_pattern(
+        pattern_id,
+        section_maxima
+    )
+
+    source = Path(db_path).resolve()
+
+    directory = backup_directory(
+        source,
+        backup_dir
+    )
+
+    options = {
+        "pattern_id": pattern_id,
+        "section_maxima": section_maxima
+    }
+
+    with _AUTOMATIC_BACKUP_LOCK, closing(
+        connect_db(":memory:")
+    ) as staged:
+
+        selected = resolve_backup_selection(
+            directory,
+            filename
+        )
+
+        if not source.is_file():
+
+            raise RuntimeError(
+                "Current database is unavailable."
+            )
+
+        if selected["path"].samefile(source):
+
+            raise ValueError(
+                "The current database is not a backup."
+            )
+
+        try:
+
+            with _read_backup_snapshot(
+                selected["path"]
+            ) as saved:
+
+                saved.backup(staged)
+
+            snapshot = _preview_snapshot(
+                staged,
+                **options
+            )
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError
+        ) as error:
+
+            raise InvalidBackupError(
+                "Selected backup is invalid, "
+                "incompatible, or not standalone."
+            ) from error
+
+        if (
+            snapshot["fingerprint"]
+            != expected_backup_fingerprint
+        ):
+
+            raise RestoreConflictError(
+                "Selected backup changed. "
+                "Open a fresh preview."
+            )
+
+        migrated = (
+            snapshot["schema_version"] == 1
+        )
+
+        if migrated:
+
+            # Migrate only the staged copy.
+            # The original version-1 backup remains unchanged.
+
+            with staged:
+
+                staged.execute(
+                    "BEGIN IMMEDIATE"
+                )
+
+                staged.execute(
+                    f"ALTER TABLE goals "
+                    f"ADD COLUMN {GOAL_SCOPE_COLUMN}"
+                )
+
+                staged.execute(
+                    "DROP INDEX idx_goals_current"
+                )
+
+                staged.execute(
+                    _build_schema(
+                        **options
+                    )["idx_goals_current"].strip()
+                )
+
+                staged.execute(
+                    f"PRAGMA user_version = {SCHEMA_VERSION}"
+                )
+
+                snapshot = _preview_snapshot(
+                    staged,
+                    **options
+                )
+
+        recovery_path = None
+
+        try:
+
+            with closing(
+                connect_db(
+                    source,
+                    must_exist=True
+                )
+            ) as current, current:
+
+                current.execute(
+                    "BEGIN IMMEDIATE"
+                )
+
+                before = _preview_snapshot(
+                    current,
+                    **options
+                )
+
+                if (
+                    before["schema_version"]
+                    != SCHEMA_VERSION
+                ):
+
+                    raise RuntimeError(
+                        "Current database schema "
+                        "is incompatible."
+                    )
+
+                if (
+                    before["fingerprint"]
+                    != expected_current_fingerprint
+                ):
+
+                    raise RestoreConflictError(
+                        "Current data changed. "
+                        "Open a fresh preview."
+                    )
+
+                # The write reservation prevents new writes
+                # between validation, recovery creation and restore.
+
+                recovery_path = backup_db(
+                    source,
+                    backup_dir=directory,
+                    category="pre-restore",
+                    **options
+                )
+
+                with _read_backup_snapshot(
+                    recovery_path
+                ) as recovery:
+
+                    verified = _preview_snapshot(
+                        recovery,
+                        **options
+                    )
+
+                if (
+                    verified["fingerprint"]
+                    != before["fingerprint"]
+                ):
+
+                    raise RuntimeError(
+                        "Recovery backup does not "
+                        "match current data."
+                    )
+
+                _replace_restore_records(
+                    current,
+                    staged
+                )
+
+                restored = _preview_snapshot(
+                    current,
+                    **options
+                )
+
+                if (
+                    restored["fingerprint"]
+                    != snapshot["fingerprint"]
+                ):
+
+                    raise RuntimeError(
+                        "Restored records do not "
+                        "match the backup."
+                    )
+
+                # Commit only after successful validation.
+                # The context manager rolls back on failure.
+
+        except RestoreConflictError:
+
+            raise
+
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError
+        ) as error:
+
+            raise RestoreFailedError(
+                recovery_path
+            ) from error
+
+        return {
+            "backup": selected,
+            "recovery_path": recovery_path,
+            "restored": restored,
+            "migrated": migrated
+        }
